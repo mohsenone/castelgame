@@ -1,0 +1,2210 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>قلعه — CastelGame</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<link rel="preconnect" href="https://unpkg.com" />
+<style>
+:root{
+  --bg:#0b0a12; --bg2:#121018; --card:#191722; --card2:#24222c;
+  --gold:#ffd48e; --gold2:#a58b5c; --text:#f5f2ea; --muted:rgba(245,242,234,.58);
+  --green:#5dcf6e; --red:#ef6a58; --blue:#3aaef0;
+  --border:rgba(255,212,142,.22);
+  --grad:linear-gradient(135deg,#8f7a52 0%,#ffd48e 48%,#c9a46a 100%);
+  --glass:rgba(12,11,16,.78);
+  --shadow:0 18px 50px rgba(0,0,0,.45);
+  --radius:16px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:"Nunito","El Messiri",system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+.hidden{display:none!important}
+::selection{background:rgba(255,212,142,.35);color:#1a1408}
+
+/* ===== Login ===== */
+#screen-login{
+  min-height:100%;height:100%;overflow:auto;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% -10%, rgba(255,212,142,.16), transparent 55%),
+    radial-gradient(ellipse 40% 40% at 100% 100%, rgba(58,174,240,.1), transparent 50%),
+    radial-gradient(ellipse 30% 30% at 0% 80%, rgba(93,207,110,.06), transparent 45%),
+    var(--bg);
+  padding:24px
+}
+.login-card{
+  width:min(100%,400px);background:rgba(22,20,28,.88);
+  border:1px solid var(--border);border-radius:24px;padding:34px 28px;
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
+}
+.login-logo{text-align:center;margin-bottom:22px}
+.login-logo .castle{
+  font-size:3.1rem;filter:drop-shadow(0 0 24px rgba(255,212,142,.45));
+  animation:bob 3.5s ease-in-out infinite
+}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.login-logo h1{
+  font-family:"El Messiri",sans-serif;font-size:2.5rem;font-weight:700;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+  line-height:1.1;margin-top:6px
+}
+.login-logo p{color:var(--muted);font-size:.9rem;margin-top:8px}
+.tabs-auth{display:flex;gap:4px;background:rgba(0,0,0,.35);border-radius:14px;padding:4px;margin-bottom:18px;border:1px solid rgba(255,255,255,.05)}
+.tabs-auth button{flex:1;padding:11px;border-radius:11px;font-weight:700;color:var(--muted);transition:.2s var(--ease)}
+.tabs-auth button.active{background:var(--grad);color:#1a1408;box-shadow:0 4px 16px rgba(255,212,142,.25)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:6px;font-weight:700}
+.field input{
+  width:100%;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.08);
+  background:rgba(0,0,0,.35);outline:none;transition:border-color .2s, box-shadow .2s
+}
+.field input:focus{border-color:rgba(255,212,142,.55);box-shadow:0 0 0 3px rgba(255,212,142,.12)}
+.btn-primary{
+  width:100%;padding:14px;border-radius:14px;font-weight:800;font-size:1rem;
+  background:var(--grad);color:#1a1408;margin-top:8px;
+  box-shadow:0 10px 28px rgba(255,212,142,.22);transition:transform .15s var(--ease),box-shadow .15s
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(255,212,142,.35)}
+.btn-primary:disabled{opacity:.5;transform:none}
+.auth-error{color:var(--red);font-size:.85rem;min-height:1.2em;margin-top:10px;text-align:center}
+.login-hint{margin-top:18px;font-size:.75rem;color:var(--muted);text-align:center;line-height:1.55}
+
+/* ===== Game shell ===== */
+#screen-game{
+  height:100%;display:flex;flex-direction:column;position:relative;
+  overflow:hidden;background:#0a0c10
+}
+
+/* floating glass HUD on top of the 3D view */
+.hud-top{
+  position:absolute;top:0;left:0;right:0;z-index:50;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 12px;
+  padding-top:calc(10px + env(safe-area-inset-top,0px));
+  pointer-events:none
+}
+.hud-top > *{pointer-events:auto}
+.hud-chip{
+  display:flex;align-items:center;gap:6px;
+  padding:7px 12px;min-height:40px;border-radius:14px;
+  background:var(--glass);border:1px solid var(--border);
+  box-shadow:0 6px 24px rgba(0,0,0,.35);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)
+}
+.brand{
+  display:flex;align-items:center;gap:5px;font-weight:800;color:var(--gold);
+  font-family:"El Messiri",sans-serif;font-size:.9rem;white-space:nowrap
+}
+.brand span:first-child{font-size:1rem}
+.resources{display:flex;flex-wrap:nowrap;gap:4px;justify-content:center;align-items:center}
+.res{
+  background:rgba(0,0,0,.28);border:1px solid rgba(255,212,142,.14);
+  padding:3px 7px;border-radius:999px;font-size:.68rem;font-weight:800;
+  display:inline-flex;align-items:center;gap:3px;white-space:nowrap;transition:background .2s
+}
+.res.flash{animation:resFlash .45s ease}
+@keyframes resFlash{0%{background:rgba(255,212,142,.28)}100%{background:rgba(0,0,0,.28)}}
+.user-chip{display:flex;align-items:center;gap:7px;font-size:.75rem;color:var(--muted)}
+.user-chip #who{font-weight:800;color:var(--text);max-width:8em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.user-chip button{
+  color:#1a1408;font-size:.62rem;font-weight:800;padding:5px 9px;border-radius:9px;
+  background:var(--grad);border:none;white-space:nowrap
+}
+
+/* ==== 3D viewport ==== */
+.view3d{
+  position:absolute;inset:0;z-index:1;
+  background:linear-gradient(180deg,#8ec9e8 0%,#bfe0ee 55%,#d9edd2 100%);
+  touch-action:none;cursor:grab;overflow:hidden
+}
+.view3d.dragging{cursor:grabbing}
+#gl-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.view3d .vignette{
+  position:absolute;inset:0;pointer-events:none;z-index:2;
+  box-shadow:inset 0 0 90px rgba(0,0,0,.35);
+  background:radial-gradient(ellipse 70% 70% at 50% 45%, transparent 55%, rgba(0,0,0,.28) 100%)
+}
+
+/* hint / help */
+.help-pill{
+  position:absolute;bottom:66px;left:50%;transform:translateX(-50%);z-index:30;
+  font-size:.68rem;font-weight:700;color:rgba(255,255,255,.85);
+  background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.15);
+  padding:6px 14px;border-radius:999px;pointer-events:none;
+  backdrop-filter:blur(6px);animation:hintFade 9s ease forwards;white-space:nowrap;
+  display:flex;align-items:center;gap:6px
+}
+@keyframes hintFade{0%,70%{opacity:1}100%{opacity:0;visibility:hidden}}
+
+/* resource badge floating over castle (approx) */
+.floating-hint{
+  position:absolute;top:0;left:0;z-index:15;pointer-events:none;
+  font-size:.72rem;font-weight:800;color:#1a1408;
+  background:var(--grad);padding:3px 9px;border-radius:999px;
+  box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap;transform:translate(-50%,-8px);
+  opacity:0;transition:opacity .25s
+}
+.floating-hint.show{opacity:1}
+
+/* selection crosshair in screen space */
+.minimap{
+  position:absolute;right:12px;bottom:56px;z-index:40;pointer-events:auto;
+  width:132px;height:132px;border-radius:16px;overflow:hidden;
+  border:1px solid rgba(255,212,142,.35);
+  background:rgba(10,12,16,.55);box-shadow:0 8px 28px rgba(0,0,0,.45);
+  backdrop-filter:blur(8px);display:block
+}
+.minimap canvas{width:100%;height:100%;display:block}
+.minimap-title{
+  position:absolute;top:4px;inset-inline-start:8px;z-index:2;
+  font-size:.55rem;font-weight:800;color:rgba(255,255,255,.75);
+  text-shadow:0 1px 2px rgba(0,0,0,.8)
+}
+
+/* selection sidebar */
+.side-card{
+  position:absolute;left:12px;bottom:56px;z-index:40;pointer-events:auto;
+  width:min(320px, calc(100vw - 170px));max-height:calc(100% - 160px);
+  background:var(--glass);border:1px solid var(--border);border-radius:18px;
+  box-shadow:var(--shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  padding:14px 15px;overflow:auto;cursor:default;
+  animation:popIn .22s var(--ease)
+}
+@media(max-width:640px){
+  .side-card{left:8px;right:8px;bottom:74px;width:auto;max-height:44vh}
+  .minimap{right:8px;bottom:118px;width:104px;height:104px}
+}
+.side-hide{position:absolute;top:8px;inset-inline-end:10px;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:1rem;font-weight:900;color:#1a1408;background:var(--grad)}
+.side-title{font-size:1.02rem;font-weight:800;color:var(--gold);display:flex;align-items:center;gap:8px;margin-bottom:8px;font-family:"El Messiri",sans-serif}
+.side-sub{color:var(--muted);font-size:.76rem;line-height:1.6;margin-bottom:10px}
+.side-terr{
+  display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:10px;
+  background:rgba(255,212,142,.1);border:1px solid rgba(255,212,142,.25);
+  font-size:.72rem;font-weight:700;color:var(--gold);margin-bottom:10px
+}
+.mini-cost{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.mini-cost span{
+  background:rgba(0,0,0,.3);border:1px solid var(--border);padding:3px 8px;
+  border-radius:999px;font-size:.68rem;font-weight:800
+}
+.side-btn{
+  display:block;width:100%;padding:11px;border-radius:12px;font-weight:800;font-size:.85rem;
+  background:var(--grad);color:#1a1408;margin-top:8px;text-align:center;transition:transform .15s,opacity .15s
+}
+.side-btn:hover{transform:translateY(-1px);opacity:.93}
+.side-btn:disabled{opacity:.45;transform:none;cursor:not-allowed}
+.side-btn.ghost{background:rgba(255,212,142,.08);border:1px solid var(--border);color:var(--gold)}
+.side-btn.danger{background:linear-gradient(135deg,#c94a3a,#ef6a58);color:#fff}
+.side-btn.sm{padding:8px;font-size:.78rem}
+.side-tagline{margin-top:8px;font-size:.65rem;color:var(--muted);text-align:center}
+
+/* terrain legend */
+.legend{
+  position:absolute;bottom:14px;right:12px;z-index:30;font-size:.62rem;color:rgba(255,255,255,.75);
+  display:flex;flex-direction:column;gap:3px;padding:8px 10px;border-radius:12px;
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(6px)
+}
+.legend span{display:flex;align-items:center;gap:5px}
+.legend .dot{width:9px;height:9px;border-radius:2px;display:inline-block}
+
+/* prod pill bottom-center */
+.prod-pill{
+  position:absolute;bottom:66px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;flex-wrap:wrap;gap:4px;justify-content:center;pointer-events:none;max-width:94%
+}
+.prod-pill span{
+  font-size:.66rem;font-weight:700;color:rgba(255,255,255,.85);
+  background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.12);
+  padding:4px 9px;border-radius:999px;backdrop-filter:blur(6px)
+}
+
+/* bottom nav */
+.bottom-nav{
+  position:absolute;bottom:0;left:0;right:0;z-index:60;
+  display:flex;gap:5px;
+  padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(0deg,#121018,#0e0d14);
+  border-top:1px solid rgba(255,212,142,.22)
+}
+.bottom-nav button{
+  flex:1;min-width:0;padding:8px 3px;border-radius:11px;font-size:.68rem;font-weight:800;
+  color:var(--muted);transition:.18s var(--ease);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  background:rgba(255,255,255,.03);border:1px solid transparent
+}
+.bottom-nav button .tab-ico{font-size:1.05rem;line-height:1}
+.bottom-nav button:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.bottom-nav button.active{background:var(--grad);color:#1a1408}
+
+/* Panel popup */
+.panel-popup{
+  position:fixed;inset:0;z-index:120;
+  display:flex;align-items:center;justify-content:center;
+  padding:max(16px, env(safe-area-inset-top)) 16px;
+  background:rgba(0,0,0,.58);backdrop-filter:blur(6px)
+}
+.panel-popup.hidden{display:none!important}
+.panel-popup-box{
+  width:min(100%,480px);max-height:min(80vh,660px);
+  background:linear-gradient(165deg,#221f2a 0%,#141318 70%);
+  border:1px solid rgba(255,212,142,.38);border-radius:22px;
+  box-shadow:0 30px 90px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:popIn .24s var(--ease)
+}
+@keyframes popIn{
+  from{opacity:0;transform:scale(.94) translateY(14px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+.panel-popup-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:15px 16px;border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0;
+  background:rgba(0,0,0,.15)
+}
+.panel-popup-head h3{
+  font-family:"El Messiri",sans-serif;font-size:1.25rem;font-weight:700;color:var(--gold);
+  display:flex;align-items:center;gap:8px
+}
+.btn-close{
+  width:38px;height:38px;border-radius:12px;flex-shrink:0;
+  display:grid;place-items:center;font-size:1.35rem;line-height:1;
+  color:#1a1408;background:var(--grad);font-weight:900;
+  box-shadow:0 4px 16px rgba(255,212,142,.28);transition:transform .15s
+}
+.btn-close:hover{transform:scale(1.06)}
+.panel-popup-body{padding:14px 16px 18px;overflow:auto;flex:1;overscroll-behavior:contain}
+.panel-section{display:none}
+.panel-section.active{display:block}
+
+.section-title{
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+  margin-bottom:12px;font-weight:800
+}
+.card-list{display:flex;flex-direction:column;gap:9px}
+.item-card{
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);
+  border-radius:14px;padding:12px 13px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  transition:border-color .15s, background .15s, transform .15s
+}
+.item-card:hover{border-color:rgba(255,212,142,.28);background:rgba(255,212,142,.04)}
+.item-card .meta{display:flex;align-items:center;gap:11px;min-width:0}
+.item-card .icon{
+  width:44px;height:44px;border-radius:12px;
+  background:linear-gradient(145deg,rgba(255,212,142,.12),rgba(0,0,0,.25));
+  border:1px solid rgba(255,212,142,.15);
+  display:grid;place-items:center;font-size:1.25rem;flex-shrink:0
+}
+.item-card h4{font-size:.95rem;font-weight:800}
+.item-card p{font-size:.72rem;color:var(--muted);margin-top:3px;line-height:1.35}
+.btn{padding:9px 13px;border-radius:11px;font-weight:800;font-size:.8rem;white-space:nowrap;background:var(--grad);color:#1a1408;transition:opacity .15s, transform .15s}
+.btn:hover{opacity:.92;transform:translateY(-1px)}
+.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--gold)}
+.btn.danger{background:linear-gradient(135deg,#c94a3a,#ef6a58);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.sm{padding:7px 11px;font-size:.75rem}
+
+.player-row{cursor:pointer}
+.player-row.selected{border-color:var(--gold);box-shadow:0 0 0 1px rgba(255,212,142,.4);background:rgba(255,212,142,.07)}
+.attack-box{
+  margin-top:14px;padding:14px;border-radius:14px;
+  display:block
+}
+.attack-box .attack-body{
+  background:rgba(239,106,88,.06);border:1px solid rgba(239,106,88,.25);padding:14px;border-radius:14px;margin-top:10px
+}
+.attack-box h3{font-size:.95rem;color:var(--gold);margin-bottom:10px;font-weight:800}
+.unit-send{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.unit-send:last-of-type{border:none}
+.unit-send input{width:68px;padding:8px;border-radius:10px;border:1px solid var(--border);background:rgba(0,0,0,.35);text-align:center;font-weight:700}
+
+.log-box{background:rgba(0,0,0,.3);border-radius:12px;padding:12px;max-height:280px;overflow:auto;font-family:ui-monospace,monospace;font-size:.72rem;line-height:1.6;color:var(--muted);border:1px solid rgba(255,255,255,.05)}
+.log-box .win{color:var(--green)}.log-box .lose{color:var(--red)}
+.empty-hint{color:var(--muted);font-size:.85rem;padding:6px 0}
+
+/* Action modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:140;padding:16px;backdrop-filter:blur(5px)}
+.modal-box{
+  position:relative;width:min(100%,430px);background:linear-gradient(165deg,#221f2a,#141318);
+  border:1px solid rgba(255,212,142,.35);border-radius:20px;padding:22px;
+  box-shadow:0 28px 80px rgba(0,0,0,.55);animation:popIn .22s var(--ease)
+}
+.modal-box h3{color:var(--gold);margin-bottom:8px;font-family:"El Messiri",sans-serif;font-size:1.28rem;padding-inline-end:40px}
+.modal-x{
+  position:absolute;top:14px;inset-inline-end:14px;
+  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  font-size:1.25rem;font-weight:900;color:#1a1408;background:var(--grad);line-height:1
+}
+.modal-box .desc{color:var(--muted);font-size:.9rem;margin-bottom:12px;line-height:1.5}
+.modal-cost{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.modal-cost span{background:rgba(0,0,0,.35);border:1px solid var(--border);padding:5px 11px;border-radius:999px;font-size:.8rem;font-weight:800}
+.build-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.build-choice{
+  padding:14px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.08);
+  background:rgba(0,0,0,.25);text-align:center;cursor:pointer;transition:.15s
+}
+.build-choice:hover,.build-choice.sel{border-color:rgba(255,212,142,.55);background:rgba(255,212,142,.1);box-shadow:0 0 0 1px rgba(255,212,142,.15)}
+.build-choice .ico{font-size:1.6rem}
+.build-choice .nm{font-size:.8rem;font-weight:800;margin-top:6px}
+.build-choice .cost-mini{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:6px;font-size:.65rem}
+.build-choice .cost-mini span{padding:2px 5px;font-size:.62rem;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:999px}
+.modal-actions{display:flex;gap:8px}
+.modal-actions .btn{flex:1;padding:13px}
+
+.toast{
+  position:fixed;bottom:calc(88px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:200;
+  background:rgba(255,252,245,.95);color:#2a2418;border:1px solid rgba(200,170,100,.45);
+  padding:12px 18px;border-radius:14px;font-size:.9rem;font-weight:700;
+  box-shadow:0 10px 28px rgba(0,0,0,.25);animation:up .25s var(--ease);
+  max-width:min(90vw,360px);text-align:center
+}
+@keyframes up{from{opacity:0;transform:translateX(-50%) translateY(12px)}to{opacity:1;transform:translateX(-50%)}}
+
+/* build/upgrade incoming animation overlay */
+.action-label{
+  position:absolute;top:26%;left:50%;transform:translate(-50%,-50%);z-index:80;
+  font-family:"El Messiri",sans-serif;font-size:1.5rem;font-weight:700;color:#1a1408;
+  background:var(--grad);padding:8px 20px;border-radius:999px;box-shadow:0 10px 30px rgba(0,0,0,.4);
+  animation:labelPop 1s var(--ease) forwards;pointer-events:none;white-space:nowrap
+}
+@keyframes labelPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}28%{transform:translate(-50%,-50%) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%)}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<section id="screen-login">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="castle">🏰</div>
+      <h1>قلعه</h1>
+      <p>استراتژی قلعه‌سازی — نسخه وب</p>
+    </div>
+    <div class="tabs-auth">
+      <button type="button" class="active" data-auth="login">ورود</button>
+      <button type="button" data-auth="register">ثبت‌نام</button>
+    </div>
+    <form id="auth-form">
+      <div class="field">
+        <label for="username">نام کاربری</label>
+        <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="24" placeholder="مثلاً arya" />
+      </div>
+      <div class="field" id="field-display" style="display:none">
+        <label for="display">نام نمایشی</label>
+        <input id="display" name="display" maxlength="32" placeholder="اختیاری" />
+      </div>
+      <div class="field">
+        <label for="password">رمز عبور</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="4" placeholder="حداقل ۴ کاراکتر" />
+      </div>
+      <button class="btn-primary" type="submit" id="auth-submit">ورود به بازی</button>
+      <div class="auth-error" id="auth-error"></div>
+    </form>
+    <p class="login-hint">بدون تلگرام — همه چیز داخل مرورگر ذخیره و اجرا می‌شود.<br/>قلعه بساز، ارتش تعلیم بده، ماموریت برو و به بازیکنان دیگر حمله کن.</p>
+  </div>
+</section>
+
+<!-- GAME -->
+<section id="screen-game" class="hidden">
+
+  <div class="view3d" id="view3d">
+    <canvas id="gl-canvas"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+  </div>
+
+  <div class="hud-top">
+    <div class="hud-chip brand"><span aria-hidden="true">🏰</span><span>قلعه</span></div>
+    <div class="hud-chip resources" id="resources"></div>
+    <div class="hud-chip user-chip">
+      <span id="who"></span>
+      <button type="button" id="btn-logout">خروج</button>
+    </div>
+  </div>
+
+  <div class="floating-hint" id="float-hint"></div>
+
+  <div class="prod-pill" id="prod-pill"></div>
+
+  <div class="minimap" id="minimap">
+    <span class="minimap-title">نقشهٔ قلمرو</span>
+    <canvas id="minimap-canvas" width="132" height="132"></canvas>
+  </div>
+
+  <aside class="side-card hidden" id="side-card">
+    <button type="button" class="side-hide" id="side-hide" aria-label="بستن">×</button>
+    <div id="side-body"></div>
+  </aside>
+
+  <div class="help-pill" id="help-pill">☝️ روی زمین ضربه بزن تا بسازی · دور بچرخ ← بکش</div>
+
+  <div class="legend hidden" id="legend"></div>
+
+  <nav class="bottom-nav" id="bottom-nav" aria-label="منوی بازی">
+    <button type="button" data-panel="army"><span class="tab-ico" aria-hidden="true">⚔️</span>ارتش</button>
+    <button type="button" data-panel="world"><span class="tab-ico" aria-hidden="true">🌍</span>جهان</button>
+    <button type="button" data-panel="missions"><span class="tab-ico" aria-hidden="true">📜</span>ماموریت</button>
+    <button type="button" data-panel="log"><span class="tab-ico" aria-hidden="true">📋</span>لاگ</button>
+  </nav>
+</section>
+
+<!-- Panel popup (army / world / missions / log) -->
+<div class="panel-popup hidden" id="panel-popup" role="dialog" aria-modal="true">
+  <div class="panel-popup-box">
+    <div class="panel-popup-head">
+      <h3 id="panel-title">⚔️ ارتش</h3>
+      <button type="button" class="btn-close" id="panel-close" aria-label="بستن">×</button>
+    </div>
+    <div class="panel-popup-body">
+      <div class="panel-section" id="tab-army" data-panel="army">
+        <div class="section-title">نیروها</div>
+        <div class="card-list" id="units-list"></div>
+      </div>
+      <div class="panel-section" id="tab-world" data-panel="world">
+        <div class="section-title">بازیکنان</div>
+        <div class="card-list" id="players-list"></div>
+        <div class="attack-box hidden" id="attack-box">
+          <h3 id="attack-target-name">حمله</h3>
+          <button type="button" class="btn danger" id="btn-choose-target" style="margin-top:8px">انتخاب بازیکن</button>
+          <div class="attack-body hidden" id="attack-body">
+            <div id="attack-units"></div>
+            <button type="button" class="btn danger" id="btn-attack" style="width:100%;margin-top:10px;padding:12px">حمله 🗡️</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel-section" id="tab-missions" data-panel="missions">
+        <div class="section-title">ماموریت‌های فعال</div>
+        <div class="card-list" id="missions-list"></div>
+      </div>
+      <div class="panel-section" id="tab-log" data-panel="log">
+        <div class="section-title">تاریخچه نبرد</div>
+        <div class="log-box" id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal (build / upgrade / train) -->
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <button type="button" class="modal-x" id="modal-x" aria-label="بستن">×</button>
+    <h3 id="modal-title">—</h3>
+    <p class="desc" id="modal-desc"></p>
+    <div id="modal-extra"></div>
+    <div class="modal-cost" id="modal-cost"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="modal-cancel">انصراف</button>
+      <button type="button" class="btn" id="modal-confirm">تایید</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Load Three.js with CDN fallbacks (unpkg → cdnjs → jsdelivr) */
+(function loadThree(){
+  const CDNS = [
+    'https://unpkg.com/three@0.128.0/build/three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js',
+  ];
+  function tryNext(i){
+    if(i >= CDNS.length){
+      document.dispatchEvent(new Event('three:fail'));
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = CDNS[i];
+    s.onload = ()=>{
+      if(typeof THREE === 'undefined'){ tryNext(i+1); return; }
+      document.dispatchEvent(new Event('three:ready'));
+    };
+    s.onerror = ()=> tryNext(i+1);
+    document.head.appendChild(s);
+  }
+  if(typeof THREE === 'undefined') tryNext(0);
+  else document.dispatchEvent(new Event('three:ready'));
+})();
+</script>
+<script>
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+
+const state = {
+  token: localStorage.getItem('castel_token') || '',
+  data: null,
+  authMode: 'login',
+  selectedPlayer: null,
+  pending: null,
+  selectedBuildType: null,
+  pickCell: null,
+  selectedCell: null,   // [x,y] or null
+  building: false,      // busy with server call
+};
+
+const RES_ICO = {gold:'💰', wood:'🪵', food:'🌾', stone:'🪨'};
+const MISSION_FA = {
+  scout:'شناسایی', hunt:'شکار', mine:'استخراج', raid_bandits:'حمله به راهزنان', diplomacy:'دیپلماسی'
+};
+
+function fmt(n){
+  n = Math.floor(Number(n)||0);
+  if(n>=1e6) return (n/1e6).toFixed(1)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(1)+'K';
+  return String(n);
+}
+
+function toast(msg){
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 2800);
+}
+
+function costHtml(cost){
+  return Object.entries(cost||{}).filter(([,v])=>v>0)
+    .map(([k,v])=>`<span>${RES_ICO[k]||k} ${fmt(v)}</span>`).join('');
+}
+
+function actionLabel(txt){
+  const el = document.createElement('div');
+  el.className = 'action-label';
+  el.textContent = txt;
+  $('#screen-game').appendChild(el);
+  setTimeout(()=>el.remove(), 1100);
+}
+
+async function api(path, body, method='POST'){
+  const opts = {method, headers:{'Content-Type':'application/json'}};
+  if(state.token){
+    opts.headers['Authorization'] = 'Bearer ' + state.token;
+    opts.headers['X-Token'] = state.token;
+  }
+  if(body !== undefined && method !== 'GET') opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(()=>({detail:'خطای سرور'}));
+  if(!res.ok){
+    const detail = data.detail;
+    const msg = typeof detail === 'string' ? detail : (Array.isArray(detail) ? detail.map(d=>d.msg).join(', ') : 'خطا');
+    throw new Error(msg);
+  }
+  return data;
+}
+
+/* ---------- Auth UI ---------- */
+$$('.tabs-auth button').forEach(btn=>{
+  btn.onclick = ()=>{
+    $$('.tabs-auth button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.authMode = btn.dataset.auth;
+    $('#field-display').style.display = state.authMode==='register' ? 'block' : 'none';
+    $('#auth-submit').textContent = state.authMode==='register' ? 'ساخت حساب و ورود' : 'ورود به بازی';
+    $('#password').autocomplete = state.authMode==='register' ? 'new-password' : 'current-password';
+    $('#auth-error').textContent = '';
+  };
+});
+
+$('#auth-form').onsubmit = async (e)=>{
+  e.preventDefault();
+  const username = $('#username').value.trim();
+  const password = $('#password').value;
+  const display_name = $('#display').value.trim();
+  const err = $('#auth-error');
+  err.textContent = '';
+  const btn = $('#auth-submit');
+  btn.disabled = true;
+  try{
+    const path = state.authMode==='register' ? '/api/register' : '/api/login';
+    const body = {username, password};
+    if(state.authMode==='register' && display_name) body.display_name = display_name;
+    const res = await api(path, body);
+    state.token = res.token;
+    localStorage.setItem('castel_token', state.token);
+    state.data = res.state;
+    await enterGame();
+  }catch(ex){
+    err.textContent = ex.message;
+  }finally{
+    btn.disabled = false;
+  }
+};
+
+$('#btn-logout').onclick = ()=>{
+  localStorage.removeItem('castel_token');
+  state.token = '';
+  state.data = null;
+  state.selectedCell = null;
+  gl.selectedCell = null;
+  if(ws){ try{ws.close()}catch(_){}}
+  $('#screen-game').classList.add('hidden');
+  $('#screen-login').classList.remove('hidden');
+  if(gl.raf){ cancelAnimationFrame(gl.raf); gl.raf = 0; }
+  try{
+    gl.renderer.dispose();
+    gl.scene = null; gl.camera = null; gl.renderer = null;
+    gl.world = null; gl.tiles = null; gl.buildings.clear(); gl.markers.clear();
+    gl.water = null; gl.clouds = null; gl.sparks = [];
+  }catch(_){}
+};
+
+async function enterGame(){
+  $('#screen-login').classList.add('hidden');
+  $('#screen-game').classList.remove('hidden');
+  state.selectedCell = null;
+  gl.selectedCell = null;
+  gl.selectionRing = gl.selectionRing || null;
+  renderAll();
+  // wait for Three.js CDN if needed
+  if(typeof THREE === 'undefined'){
+    await new Promise(res=>{
+      const check = ()=> typeof THREE !== 'undefined' ? res() : setTimeout(check, 120);
+      check();
+    });
+  }
+  gl.init3D();
+  gl.buildWorld();
+  gl.centerOnCastle();
+  drawMinimap();
+  connectWS();
+}
+
+/* ---------- render (HUD / panels) ---------- */
+function cat(){ return state.data?.catalog || {buildings:{}, units:{}, grid_size:5}; }
+function mapInfo(){ return cat().map || {plots:[], terrains:{}, grid_size:5}; }
+
+function renderAll(){
+  const d = state.data;
+  if(!d?.user) return;
+  const u = d.user;
+  const prev = state._res || {};
+  $('#who').textContent = (u.display_name || u.username) + ' · ' + u.castle_level;
+  const keys = [['gold','💰'],['wood','🪵'],['food','🌾'],['stone','🪨']];
+  $('#resources').innerHTML = keys.map(([k,ico])=>{
+    const changed = prev[k] != null && prev[k] !== u[k];
+    return `<span class="res${changed?' flash':''}" data-k="${k}">${ico} ${fmt(u[k])}</span>`;
+  }).join('');
+  state._res = {gold:u.gold, wood:u.wood, food:u.food, stone:u.stone};
+  renderUnits();
+  renderPlayers();
+  renderMissions();
+  renderLog();
+  renderProd();
+  // keep 3D world in sync (safe no-op when 3D not yet initialized)
+  syncWorld();
+}
+
+function syncWorldSafe(){
+  if(gl.world) syncWorld();
+}
+
+function renderProd(){
+  const bi = cat().buildings;
+  let g=0,w=0,f=0,s=0;
+  (state.data.buildings||[]).forEach(b=>{
+    const p = bi[b.type]?.prod||{};
+    g += (p.gold||0)*b.level;
+    w += (p.wood||0)*b.level;
+    f += (p.food||0)*b.level;
+    s += (p.stone||0)*b.level;
+  });
+  $('#prod-pill').innerHTML = `
+    <span>تولید ساعتی</span>
+    <span>💰 +${g}</span><span>🪵 +${w}</span><span>🌾 +${f}</span><span>🪨 +${s}</span>
+  `;
+}
+
+function renderUnits(){
+  const list = $('#units-list');
+  const have = new Map((state.data.units||[]).map(u=>[u.type,u.count]));
+  const ui = cat().units;
+  list.innerHTML = '';
+  Object.entries(ui).forEach(([type, info])=>{
+    const count = have.get(type)||0;
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+      <div class="meta">
+        <div class="icon">${info.icon}</div>
+        <div>
+          <h4>${info.name}</h4>
+          <p>⚔️${info.atk} 🛡️${info.def} · تعداد: <b>${count}</b></p>
+          <p>${costHtml(info.cost)}</p>
+        </div>
+      </div>
+      <button class="btn sm" data-train="${type}">تعلیم</button>
+    `;
+    card.querySelector('button').onclick = ()=> openTrain(type);
+    list.appendChild(card);
+  });
+}
+
+function renderPlayers(){
+  const list = $('#players-list');
+  const players = state.data.players||[];
+  list.innerHTML = '';
+  if(!players.length){
+    list.innerHTML = `<div class="item-card"><p class="empty-hint">بازیکن دیگری نیست. یک حساب دیگر در تب ناشناس بساز و حمله کن.</p></div>`;
+    return;
+  }
+  players.forEach(p=>{
+    const card = document.createElement('div');
+    card.className = 'item-card player-row' + (state.selectedPlayer===p.id?' selected':'');
+    card.innerHTML = `
+      <div class="meta">
+        <div class="icon">🏰</div>
+        <div>
+          <h4>${p.display_name||p.username}</h4>
+          <p>سطح ${p.castle_level} · 💰${fmt(p.gold)} · نقشه (${p.map_x},${p.map_y})</p>
+        </div>
+      </div>
+      <button class="btn sm danger">انتخاب</button>
+    `;
+    card.onclick = ()=>{
+      state.selectedPlayer = p.id;
+      renderPlayers();
+      showAttackBox(p);
+    };
+    list.appendChild(card);
+  });
+}
+
+function showAttackBox(p){
+  const box = $('#attack-box');
+  box.classList.remove('hidden');
+  $('#attack-target-name').textContent = `حمله به ${p.display_name||p.username}`;
+  $('#attack-body').classList.remove('hidden');
+  const wrap = $('#attack-units');
+  const have = new Map((state.data.units||[]).map(u=>[u.type,u.count]));
+  const ui = cat().units;
+  wrap.innerHTML = '';
+  let any=false;
+  Object.entries(ui).forEach(([type, info])=>{
+    const count = have.get(type)||0;
+    if(!count) return;
+    any=true;
+    const row = document.createElement('div');
+    row.className = 'unit-send';
+    row.innerHTML = `
+      <span>${info.icon} ${info.name} (max ${count})</span>
+      <input type="number" min="0" max="${count}" value="0" data-utype="${type}" />
+    `;
+    wrap.appendChild(row);
+  });
+  if(!any) wrap.innerHTML = `<p class="empty-hint">نیرویی برای اعزام نداری. اول تعلیم بده.</p>`;
+}
+
+$('#btn-choose-target').onclick = ()=>{
+  toast('از فهرست بالا یک بازیکن را انتخاب کن');
+};
+
+$('#btn-attack').onclick = async ()=>{
+  if(!state.selectedPlayer) return toast('بازیکن را انتخاب کن');
+  const units = {};
+  $$('#attack-units input').forEach(inp=>{
+    const v = parseInt(inp.value,10)||0;
+    if(v>0) units[inp.dataset.utype]=v;
+  });
+  if(!Object.keys(units).length) return toast('حداقل یک واحد بفرست');
+  try{
+    const res = await api('/api/attack', {target_id: state.selectedPlayer, units});
+    if(res.state) state.data = res.state;
+    toast(res.winner==='attacker' ? 'پیروزی! 🎉' : 'شکست ⚔️');
+    prependLog(res.log, res.winner==='attacker'?'win':'lose');
+    renderAll();
+  }catch(e){ toast(e.message); }
+};
+
+function renderMissions(){
+  const list = $('#missions-list');
+  const ms = (state.data.missions||[]).filter(m=>m.status==='available');
+  list.innerHTML = '';
+  if(!ms.length){
+    list.innerHTML = `<div class="item-card"><p class="empty-hint">ماموریتی نیست</p></div>`;
+    return;
+  }
+  ms.forEach(m=>{
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+      <div class="meta">
+        <div class="icon">📜</div>
+        <div>
+          <h4>${MISSION_FA[m.mission_type]||m.mission_type}</h4>
+          <p>پاداش: 💰${m.reward_gold} 🪵${m.reward_wood} 🌾${m.reward_food} 🪨${m.reward_stone}</p>
+        </div>
+      </div>
+      <button class="btn sm">انجام</button>
+    `;
+    card.querySelector('button').onclick = async ()=>{
+      try{
+        const res = await api('/api/mission', {mission_id: m.id});
+        if(res.state) state.data = res.state;
+        toast('ماموریت انجام شد!');
+        renderAll();
+      }catch(e){ toast(e.message); }
+    };
+    list.appendChild(card);
+  });
+}
+
+function renderLog(){
+  const box = $('#log');
+  const battles = state.data.battles||[];
+  if(!battles.length){
+    box.innerHTML = '<div class="empty-hint">هنوز نبردی ثبت نشده</div>';
+    return;
+  }
+  const me = state.data.user.id;
+  box.innerHTML = battles.map(b=>{
+    const win = b.result==='attacker'
+      ? (b.attacker_id===me?'win':'lose')
+      : (b.defender_id===me?'win':'lose');
+    return `<div class="${win}">[${new Date(b.created_at*1000).toLocaleTimeString('fa-IR')}] ${b.log}</div>`;
+  }).join('');
+}
+
+function prependLog(text, cls){
+  const box = $('#log');
+  const div = document.createElement('div');
+  div.className = cls||'';
+  div.textContent = `[${new Date().toLocaleTimeString('fa-IR')}] ${text}`;
+  box.prepend(div);
+}
+
+/* ---------- Bottom nav → popup panels ---------- */
+const PANEL_TITLES = {
+  army: '⚔️ ارتش',
+  world: '🌍 جهان',
+  missions: '📜 ماموریت',
+  log: '📋 لاگ',
+};
+
+function openPanel(name){
+  const popup = $('#panel-popup');
+  if(!popup) return;
+  $$('.panel-section').forEach(p=>p.classList.remove('active'));
+  const section = $(`.panel-section[data-panel="${name}"]`) || $('#tab-'+name);
+  if(section) section.classList.add('active');
+  $('#panel-title').textContent = PANEL_TITLES[name] || name;
+  $$('#bottom-nav button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.panel === name);
+  });
+  popup.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closePanel(){
+  const popup = $('#panel-popup');
+  if(popup) popup.classList.add('hidden');
+  $$('#bottom-nav button').forEach(b=>b.classList.remove('active'));
+  document.body.style.overflow = '';
+}
+
+$$('#bottom-nav button').forEach(btn=>{
+  btn.onclick = ()=> openPanel(btn.dataset.panel);
+});
+$('#panel-close')?.addEventListener('click', closePanel);
+$('#panel-popup')?.addEventListener('click', (e)=>{
+  if(e.target === $('#panel-popup')) closePanel();
+});
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape' && !$('#panel-popup')?.classList.contains('hidden')) closePanel();
+});
+
+/* ---------- Modal actions ---------- */
+function openModal({title, desc, cost, extraHtml, onConfirm}){
+  $('#modal-title').textContent = title;
+  $('#modal-desc').textContent = desc||'';
+  $('#modal-cost').innerHTML = costHtml(cost||{});
+  $('#modal-extra').innerHTML = extraHtml||'';
+  state.pending = onConfirm;
+  $('#modal').classList.remove('hidden');
+}
+const closeActionModal = ()=>{ $('#modal').classList.add('hidden'); state.pending=null; };
+$('#modal-cancel').onclick = closeActionModal;
+$('#modal-x')?.addEventListener('click', closeActionModal);
+$('#modal')?.addEventListener('click', (e)=>{ if(e.target === $('#modal')) closeActionModal(); });
+$('#modal-confirm').onclick = async ()=>{
+  if(!state.pending) return;
+  const btn = $('#modal-confirm');
+  btn.disabled = true;
+  try{
+    await state.pending();
+    $('#modal').classList.add('hidden');
+    state.pending = null;
+  }catch(e){ toast(e.message); }
+  finally{ btn.disabled = false; }
+};
+
+function openBuild(plot){
+  const x = plot.x, y = plot.y;
+  state.pickCell = {x,y};
+  state.selectedBuildType = null;
+  const bi = cat().buildings;
+  const allowed = (plot.allowed||[]).filter(t=>bi[t]);
+  if(!allowed.length){
+    toast('اینجا قابل ساخت نیست');
+    return;
+  }
+  const choices = allowed.map(type=>{
+    const info = bi[type];
+    const icon = BUILD_ICON[type] || info.icon;
+    return `<div class="build-choice" data-type="${type}">
+      <div class="ico">${icon}</div>
+      <div class="nm">${info.name}</div>
+      <div class="cost-mini">${costHtml(info.cost||{})}</div>
+    </div>`;
+  }).join('');
+  openModal({
+    title: `ساخت · ${plot.terrain_name||'زمین'}`,
+    desc: plot.blurb || 'با خرج منابع اینجا ساختمان بساز',
+    cost: bi[allowed[0]]?.cost || {},
+    extraHtml: `<div class="terrain-chip" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:12px;background:rgba(255,212,142,.1);border:1px solid rgba(255,212,142,.28);font-size:.82rem;font-weight:700;color:var(--gold);margin-bottom:12px">${plot.terrain_icon||''} ${plot.terrain_name||'—'}</div>
+      <div class="build-choices">${choices}</div>`,
+    onConfirm: async ()=>{
+      if(!state.selectedBuildType) throw new Error('ساختمان را انتخاب کن');
+      const res = await api('/api/build', {btype: state.selectedBuildType, x, y});
+      if(res.state) state.data = res.state;
+      const nm = bi[state.selectedBuildType]?.name || 'ساختمان';
+      toast(nm + ' ساخته شد!');
+      actionLabel('🏗️ ' + nm + ' ساخته شد');
+      syncWorld();
+      if(state.selectedCell && state.selectedCell[0]===x && state.selectedCell[1]===y){
+        showSideCard(x,y);
+      }
+    }
+  });
+  if(allowed.length>=1){
+    state.selectedBuildType = allowed[0];
+    const first = document.querySelector('.build-choice');
+    if(first) first.classList.add('sel');
+    $('#modal-cost').innerHTML = costHtml(bi[allowed[0]].cost||{});
+    $('#modal-desc').textContent = `${bi[allowed[0]].name} — ${plot.blurb||''}`;
+  }
+  $$('.build-choice').forEach(el=>{
+    el.onclick = ()=>{
+      $$('.build-choice').forEach(c=>c.classList.remove('sel'));
+      el.classList.add('sel');
+      state.selectedBuildType = el.dataset.type;
+      const cost = bi[state.selectedBuildType]?.cost||{};
+      $('#modal-cost').innerHTML = costHtml(cost);
+      $('#modal-desc').textContent = (bi[state.selectedBuildType]?.name||'') + ' — ' + (plot.blurb||'');
+    };
+  });
+}
+
+function openUpgrade(b){
+  const bi = cat().buildings;
+  const info = bi[b.type]||{name:b.type};
+  const nxt = b.level+1;
+  let cost = {};
+  if(b.type==='castle'){
+    const table = {2:{gold:500,wood:400,food:300,stone:300},3:{gold:1500,wood:1200,food:800,stone:800},4:{gold:4000,wood:3000,food:2000,stone:2000},5:{gold:10000,wood:8000,food:5000,stone:5000}};
+    cost = table[nxt]||{};
+  } else {
+    const base = info.cost||{};
+    Object.entries(base).forEach(([k,v])=> cost[k]=v*nxt);
+  }
+  const icon = BUILD_ICON[b.type] || info.icon || '';
+  const prod = Object.entries(info.prod||{}).map(([k,v])=>`${RES_ICO[k]}+${v*b.level}/س`).join(' ');
+  openModal({
+    title: `${icon} ${info.name||b.type}`,
+    desc: `انتخاب‌شده · سطح ${b.level}` + (prod ? ` · تولید: ${prod}` : '') + ` → ارتقا به ${nxt}`,
+    cost,
+    onConfirm: async ()=>{
+      const res = await api('/api/upgrade', {bid: b.id});
+      if(res.state) state.data = res.state;
+      toast(`ارتقا به سطح ${res.level}`);
+      actionLabel(`⬆️ ${info.name||''} سطح ${res.level}`);
+      syncWorld();
+      if(state.selectedCell && state.selectedCell[0]===b.x && state.selectedCell[1]===b.y){
+        showSideCard(b.x,b.y);
+      }
+    }
+  });
+}
+
+function openTrain(type){
+  const info = cat().units[type];
+  openModal({
+    title: `تعلیم ${info.name}`,
+    desc: 'یک واحد تعلیم داده می‌شود. برای تعداد بیشتر دوباره بزن.',
+    cost: info.cost,
+    onConfirm: async ()=>{
+      const res = await api('/api/train', {utype: type, count: 1});
+      if(res.state) state.data = res.state;
+      toast(`${info.name} تعلیم شد`);
+      renderAll();
+    }
+  });
+}
+
+/* ---------- WebSocket ---------- */
+let ws;
+function connectWS(){
+  if(!state.token) return;
+  const proto = location.protocol==='https:'?'wss':'ws';
+  try{ if(ws) ws.close(); }catch(_){}
+  ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(state.token)}`);
+  ws.onmessage = (e)=>{
+    try{
+      const msg = JSON.parse(e.data);
+      if(msg.type==='state' && msg.payload){
+        state.data = msg.payload;
+        renderAll();
+      }
+    }catch(_){}
+  };
+  ws.onclose = ()=> setTimeout(connectWS, 4000);
+  setInterval(()=>{ if(ws && ws.readyState===1) ws.send('refresh'); }, 30000);
+}
+
+/* ============================================================
+ * 3D ENGINE — low-poly stylized kingdom
+ * ============================================================ */
+const THREE_WAIT = (typeof THREE === 'undefined');
+(function waitThree(){
+  if(!THREE_WAIT) return;
+  const errorHTML = `<div style="display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0b0a12;color:#f5f2ea;font-family:sans-serif;text-align:center;padding:24px">
+    <div>
+      <h2 style="margin-bottom:12px">موتور سه‌بعدی بارگذاری نشد</h2>
+      <p>Three.js از هیچ CDN در دسترس نبود. اتصال اینترنت را بررسی کنید و صفحه را دوباره بارگذاری کنید.</p>
+      <p style="margin-top:12px;color:#ffd48e">برای اجرای بازی به اتصال اینترنت نیاز است.</p>
+    </div>
+  </div>`;
+  let failed = false;
+  const showError = ()=>{ if(!failed){ failed = true; document.body.innerHTML = errorHTML; } };
+  document.addEventListener('three:ready', ()=>{
+    // loader succeeded — nothing to do; boot() will handle the rest in its own handler
+  });
+  document.addEventListener('three:fail', showError);
+  setTimeout(()=>{ if(typeof THREE === 'undefined') showError(); }, 5000);
+})();
+const gl = {
+  renderer:null, scene:null, camera:null,
+  world:null, plots:null, tiles:null, gridHelpers:null,
+  buildings:new Map(),        // key "x,y" -> {b, obj, cellMesh}
+  markers:new Map(),          // "x,y" -> marker obj
+  selectedCell:null,          // [x,y]
+  hoveredCell:null,
+  selectionRing:null,
+  raf:0, clock:null,
+  cam:{theta:0.8, phi:1.05, radius:14.5, target:null, dTheta:0, dPhi:0, dRadius:0, moving:false},
+  minimized:false,
+};
+
+const GRID = 5;
+const CELL = 2.4;            // cell pitch (units)
+const WORLD_HALF = (GRID-1)/2 * CELL;   // 4.8
+const SPAWN_H = 0.08;        // sand/water level
+
+const TERRAIN_COLORS = {
+  mountain:{main:0x8a8f98, edge:0x6e737d},
+  mine:    {main:0xb9a06b, edge:0x9a7f4e},
+  forest:  {main:0x4e7d3f, edge:0x3c6a2f},
+  farm:    {main:0xa98f47, edge:0x8f7738},
+  citadel: {main:0x7d8d8f, edge:0x66767a},
+  drill:   {main:0x8d7b63, edge:0x74624b},
+  village: {main:0x8f9a6b, edge:0x7a8555},
+};
+const TERRAIN_EMISSIVE = { mine:0x3a2d0c, drill:0x1c1610, citadel:0x14181a, forest:0x0c1608 };
+const TERRAIN_SPEC = { mine:0x9a7f4e, drill:0x55422c, mountain:0x555a63, farm:0x6e5c26 };
+
+const TERRAIN_ICON = {
+  mountain:'⛰️', mine:'⛏️', forest:'🌲', farm:'🌾', citadel:'🏰', drill:'⛺'
+};
+const BUILD_ICON = {
+  castle:'🏰', gold_mine:'⛏️', lumber_camp:'🪵', farm:'🌾', quarry:'🪨', barracks:'⛺'
+};
+
+function vec3(x,y,z){ return new THREE.Vector3(x,y,z); }
+function color3(hex){ return new THREE.Color(hex); }
+function addLight(name, color, intensity, distance, decay){
+  const l = new THREE.PointLight(color, intensity, distance, decay);
+  l.name = name;
+  gl.scene.add(l);
+  return l;
+}
+function mesh(geom, mat, castShadow=true){ const m = new THREE.Mesh(geom, mat); m.castShadow=castShadow; m.receiveShadow=true; return m; }
+
+function lam(mat, color, opts={}){
+  return new THREE.MeshLambertMaterial(Object.assign({color: color}, opts));
+}
+function pho(mat, color, opts={}){
+  return new THREE.MeshPhongMaterial(Object.assign({color: color}, opts));
+}
+function std(mat, color, opts={}){
+  return new THREE.MeshStandardMaterial(Object.assign({color: color}, opts));
+}
+
+/* build one low-poly tree */
+function buildTree(type){
+  const g = new THREE.Group();
+  const h = 1.2 + Math.random()*0.5;
+  const trunkH = h*0.45;
+  const trunk = mesh(new THREE.CylinderGeometry(0.09,0.13,trunkH,5), lam('t', 0x5a4226), false);
+  trunk.position.y = trunkH/2;
+  const crown = mesh(new THREE.IcosahedronGeometry(h*0.42, 0), lam('t', type==='pine'?0x2f6b32:0x4e9a45), false);
+  crown.position.y = trunkH + h*0.26;
+  crown.rotation.y = Math.random()*Math.PI;
+  g.add(trunk); g.add(crown);
+  return g;
+}
+
+/* one low-poly rock */
+function buildRock(){
+  const g = new THREE.Group();
+  const s = 0.35 + Math.random()*0.4;
+  const body = mesh(new THREE.DodecahedronGeometry(s, 0), lam('r', 0x8d9199), false);
+  body.position.y = s*0.4;
+  body.rotation.set(Math.random(), Math.random()*Math.PI, Math.random());
+  g.add(body);
+  return g;
+}
+
+/* grass tuft (two crossed planes) */
+function buildGrass(){
+  const g = new THREE.Group();
+  const m = lam('g', 0x7ba05c);
+  const w = 0.16, h = 0.28 + Math.random()*0.2;
+  const g1 = mesh(new THREE.PlaneGeometry(w,h), m, false);
+  g1.rotation.y = Math.random()*Math.PI;
+  g1.position.y = h/2;
+  const g2 = mesh(new THREE.PlaneGeometry(w,h), m, false);
+  g2.rotation.y = Math.random()*Math.PI;
+  g2.position.y = h/2;
+  g.add(g1); g.add(g2);
+  return g;
+}
+
+/* ============================================================
+ * Scene init
+ * ============================================================ */
+gl.init3D = function(){
+  const wrap = $('#view3d');
+  if(!wrap) return;
+  if(gl.renderer) return;  // already initialized
+
+  if(!gl.cam.target) gl.cam.target = new THREE.Vector3(0,0,0);
+
+  gl.scene = new THREE.Scene();
+  gl.scene.background = new THREE.Color(0x9dc8e8);
+  gl.scene.fog = new THREE.Fog(0x9dc8e8, 34, 78);
+
+  gl.camera = new THREE.PerspectiveCamera(50, wrap.clientWidth / wrap.clientHeight, 0.1, 200);
+  gl.camera.position.set(0, 10, 14);
+
+  gl.renderer = new THREE.WebGLRenderer({canvas: $('#gl-canvas'), antialias:true});
+  gl.renderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
+  gl.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  gl.renderer.shadowMap.enabled = true;
+  gl.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  gl.renderer.outputEncoding = THREE.sRGBEncoding;
+
+  gl.clock = new THREE.Clock();
+
+  // lights
+  const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x5c6a4e, 0.85);
+  gl.scene.add(hemi);
+  const sun = new THREE.DirectionalLight(0xfff1d6, 1.0);
+  sun.position.set(9, 16, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
+  sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -16;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 40;
+  sun.shadow.bias = -0.0015;
+  gl.scene.add(sun);
+
+  addLight('l_amber', 0xffb84a, 0.35, 12, 2).position.set(3, 5, -4);
+
+  // ground disc (below everything, ocean-ish)
+  const ground = mesh(new THREE.CircleGeometry(60, 48), lam('gnd', 0x3f9db4));
+  ground.rotation.x = -Math.PI/2;
+  ground.position.y = -0.02;
+  ground.receiveShadow = true;
+  gl.scene.add(ground);
+
+  // water plane (animated shader-less waves via position)
+  const waterGeo = new THREE.PlaneGeometry(90, 90, 24, 24);
+  const waterMat = pho('water', 0x3f9db4, {transparent:true, opacity:0.82, shininess:90, specular:0x9fdbff});
+  const water = new THREE.Mesh(waterGeo, waterMat);
+  water.name = 'water';
+  water.rotation.x = -Math.PI/2;
+  water.position.y = SPAWN_H - 0.12;
+  water.receiveShadow = true;
+  gl.scene.add(water);
+  gl.water = water;
+  gl.waterVerts = waterGeo.attributes.position;
+  gl.waterBase = Float32Array.from(gl.waterVerts.array);
+  gl.waterTime = 0;
+
+  // small island decoration (rocks on water)
+  const rocks = new THREE.Group();
+  for(let i=0;i<7;i++){
+    const r = buildRock();
+    const ang = Math.random()*Math.PI*2;
+    const dist = 9 + Math.random()*7;
+    r.position.set(Math.cos(ang)*dist, SPAWN_H, Math.sin(ang)*dist);
+    r.scale.setScalar(1.2 + Math.random()*1.4);
+    rocks.add(r);
+  }
+  gl.scene.add(rocks);
+
+  // clouds (flattened spheres)
+  const clouds = new THREE.Group();
+  for(let i=0;i<6;i++){
+    const c = mesh(new THREE.SphereGeometry(1.6 + Math.random()*1.2, 10, 8), lam('cloud', 0xffffff, {transparent:true, opacity:0.85}));
+    c.scale.y = 0.32;
+    c.position.set(-14 + Math.random()*28, 12 + Math.random()*4, -14 + Math.random()*28);
+    clouds.add(c);
+  }
+  gl.scene.add(clouds);
+  gl.clouds = clouds;
+
+  // selection ring (emissive, pulsing in animate)
+  const ringGeo = new THREE.RingGeometry(1.1, 1.34, 48);
+  const ringMat = new THREE.MeshBasicMaterial({color:0xffd48e, side:THREE.DoubleSide, transparent:true, opacity:0.95});
+  const ring = new THREE.Mesh(ringGeo, ringMat);
+  ring.rotation.x = -Math.PI/2;
+  ring.position.y = 0.09;
+  ring.visible = false;
+  gl.scene.add(ring);
+  gl.selectionRing = ring;
+
+  // ambient embers / sparkles in the air
+  const sparkGeo = new THREE.SphereGeometry(0.05, 6, 6);
+  const sparkMat = new THREE.MeshBasicMaterial({color:0xffd48e});
+  gl.sparks = [];
+  for(let i=0;i<16;i++){
+    const s = new THREE.Mesh(sparkGeo, sparkMat);
+    s.position.set((Math.random()-0.5)*20, 1+Math.random()*8, (Math.random()-0.5)*20);
+    s.userData.speed = 0.2+Math.random()*0.5;
+    s.userData.baseY = s.position.y;
+    gl.scene.add(s);
+    gl.sparks.push(s);
+  }
+
+  // input
+  initPointer();
+  initKeys();
+  window.addEventListener('resize', onResize);
+};
+
+gl.buildWorld = function(){
+  // clear previous
+  if(gl.world){
+    gl.scene.remove(gl.world);
+    gl.world.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
+  }
+  gl.world = new THREE.Group();
+  gl.scene.add(gl.world);
+  gl.buildings.clear();
+  gl.markers.clear();
+  gl.tiles = new THREE.Group();
+  gl.gridHelpers = new THREE.Group();
+
+  // one group for all terrain tiles
+  const tiles = new THREE.Group();
+  tiles.name = 'tiles';
+  gl.tiles = tiles;
+  gl.world.add(tiles);
+
+  const plots = mapInfo().plots || [];
+  for(let i=0;i<plots.length;i++){
+    const p = plots[i];
+    const cx = p.x*CELL - WORLD_HALF;
+    const cz = p.y*CELL - WORLD_HALF;
+    const tc = TERRAIN_COLORS[p.terrain] || TERRAIN_COLORS.village;
+    const tEm = TERRAIN_EMISSIVE[p.terrain] || 0x000000;
+    const tSp = TERRAIN_SPEC[p.terrain] || 0x000000;
+
+    // tile body (slightly raised slab)
+    const box = new THREE.BoxGeometry(CELL*0.98, 0.5, CELL*0.98);
+    const mat = pho('tile_'+p.terrain, tc.main, {
+      emissive: tEm, emissiveIntensity: 0.5,
+      specular: tSp, shininess: 22
+    });
+    const slab = mesh(box, mat);
+    slab.position.set(cx, 0.25, cz);
+    slab.name = 'tile';
+    slab.userData = {kind:'tile', x:p.x, y:p.y};
+    slab.castShadow = true; slab.receiveShadow = true;
+    tiles.add(slab);
+
+    // edge highlight (slightly darker rim)
+    const edge = new THREE.BoxGeometry(CELL*0.98, 0.54, CELL*0.98);
+    const edgeMat = pho('edge', tc.edge, {emissive: tEm, emissiveIntensity: 0.35});
+    const edgeMesh = mesh(edge, edgeMat);
+    edgeMesh.position.set(cx, 0.0, cz);
+    edgeMesh.name = 'edge';
+    edgeMesh.receiveShadow = true;
+    tiles.add(edgeMesh);
+
+    // decorative: rocks on mountain, grass on forest/farm, etc.
+    addTerrainDecor(p.terrain, cx, cz);
+
+    // buildable marker on empty plots
+    if(!isBuilt(p.x,p.y)){
+      const marker = buildPlotMarker(p);
+      marker.position.set(cx, 0.72, cz);
+      marker.name = 'marker';
+      gl.markers.set(p.x+','+p.y, marker);
+      gl.world.add(marker);
+    }
+  }
+
+  // grid lines (subtle)
+  const gline = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry(GRID*CELL - 0.02, GRID*CELL - 0.02)),
+    new THREE.LineBasicMaterial({color:0x000000, transparent:true, opacity:0.18})
+  );
+  gline.rotation.x = -Math.PI/2;
+  gline.position.y = 0.08;
+  gl.gridHelpers.add(gline);
+  gl.world.add(gl.gridHelpers);
+
+  // castle zone extra ground (a bit of elevation feel)
+  const castlePad = mesh(new THREE.CylinderGeometry(3.6, 3.9, 0.24, 24), lam('pad', 0x6f7d75));
+  castlePad.position.set(2*CELL-WORLD_HALF, 0.12, 2*CELL-WORLD_HALF);
+  castlePad.receiveShadow = true;
+  gl.world.add(castlePad);
+
+  // buildings
+  (state.data.buildings||[]).forEach(b=> spawnBuilding(b));
+};
+
+/* buildable marker: small hovering plus-sign + ring */
+function buildPlotMarker(plot){
+  const g = new THREE.Group();
+  const cy = 0.5;
+  // dashed ring on ground
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.82, 1.0, 36),
+    new THREE.MeshBasicMaterial({color:0x8fe08f, side:THREE.DoubleSide, transparent:true, opacity:0.55})
+  );
+  ring.rotation.x = -Math.PI/2;
+  ring.position.y = 0.12;
+  g.add(ring);
+  // floating plus
+  const pm = new THREE.MeshBasicMaterial({color:0x8fe08f, transparent:true, opacity:0.9});
+  const bar1 = mesh(new THREE.BoxGeometry(0.34, 0.06, 0.06), pm);
+  bar1.position.y = cy; bar1.position.z = 0.06;
+  const bar2 = mesh(new THREE.BoxGeometry(0.06, 0.06, 0.34), pm);
+  bar2.position.y = cy; bar2.position.z = 0.06;
+  g.add(bar1); g.add(bar2);
+  g.userData = {kind:'marker', x:plot.x, y:plot.y, terrain:plot.terrain};
+  return g;
+}
+
+function isBuilt(x,y){
+  return (state.data.buildings||[]).some(b=>b.x===x && b.y===y);
+}
+
+function addTerrainDecor(terrain, cx, cz){
+  const g = new THREE.Group();
+  if(terrain==='mountain'){
+    for(let i=0;i<2+Math.floor(Math.random()*2);i++){
+      const r = buildRock(); r.scale.setScalar(1.1);
+      r.position.set(cx+(Math.random()-0.5)*1.4, 0.55, cz+(Math.random()-0.5)*1.4);
+      g.add(r);
+    }
+  } else if(terrain==='forest'){
+    for(let i=0;i<5;i++){
+      const t = buildTree(Math.random()<0.5?'pine':'round');
+      t.position.set(cx+(Math.random()-0.5)*1.7, 0.55, cz+(Math.random()-0.5)*1.7);
+      t.scale.setScalar(0.8+Math.random()*0.5);
+      g.add(t);
+    }
+  } else if(terrain==='farm'){
+    // small hay rows
+    for(let i=0;i<4;i++){
+      const row = mesh(new THREE.BoxGeometry(0.5, 0.14, 0.1), lam('hay', 0xc9b458), false);
+      row.position.set(cx-0.7+i*0.45, 0.55, cz);
+      row.rotation.y = Math.random()*0.3;
+      g.add(row);
+    }
+  } else if(terrain==='mine'){
+    for(let i=0;i<3;i++){
+      const r = buildRock(); r.scale.setScalar(0.9);
+      r.position.set(cx+(Math.random()-0.5)*1.5, 0.55, cz+(Math.random()-0.5)*1.5);
+      g.add(r);
+    }
+    // gold glint
+    const glint = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 6, 6),
+      new THREE.MeshBasicMaterial({color:0xffd48e})
+    );
+    glint.position.set(cx+(Math.random()-0.5)*0.6, 1.0, cz+(Math.random()-0.5)*0.6);
+    g.add(glint);
+  } else if(terrain==='drill'){
+    for(let i=0;i<2;i++){
+      const r = buildRock(); r.scale.setScalar(0.8);
+      r.position.set(cx+(Math.random()-0.5)*1.3, 0.55, cz+(Math.random()-0.5)*1.3);
+      g.add(r);
+    }
+  } else if(terrain==='citadel'){
+    // a couple of small rocks
+    const r = buildRock(); r.scale.setScalar(0.7);
+    r.position.set(cx-0.9, 0.55, cz+0.7);
+    g.add(r);
+  }
+  g.name = 'decor';
+  gl.tiles.add(g);
+}
+
+/* ============================================================
+ * Buildings (low-poly stylized)
+ * ============================================================ */
+function addBox(g, w, h, d, color, opts={}){
+  const b = mesh(new THREE.BoxGeometry(w,h,d), lam('b', color, opts));
+  g.add(b);
+  return b;
+}
+function addCyl(g, r, h, color, seg=8, opts={}){
+  const c = mesh(new THREE.CylinderGeometry(r, r*0.85, h, seg), lam('c', color, opts));
+  g.add(c);
+  return c;
+}
+function addCone(g, r, h, color, seg=8, opts={}){
+  const c = mesh(new THREE.ConeGeometry(r, h, seg), lam('co', color, opts));
+  g.add(c);
+  return c;
+}
+function addSphere(g, r, color, opts={}){
+  const s = mesh(new THREE.SphereGeometry(r, 10, 8), lam('s', color, opts));
+  g.add(s);
+  return s;
+}
+
+function buildBuilding(type, level, x, y){
+  const g = new THREE.Group();
+  const cxp = x*CELL - WORLD_HALF;
+  const czp = y*CELL - WORLD_HALF;
+  const baseH = 0.42 + Math.min(level,5)*0.02;
+  // higher level → slightly bigger & richer
+  const lvScale = 1 + Math.min(level,10)*0.045;
+  g.scale.setScalar(lvScale);
+
+  switch(type){
+    case 'castle': {
+      const lv = Math.min(level, 5);
+      const s = 1 + (lv-1)*0.16;
+      // keep node size ~2.2 — but scaled slightly bigger
+      const mainW = 1.5*s, mainH = 1.15*s, mainD = 1.5*s;
+      const main = addBox(g, mainW, mainH, mainD, 0x9a958d, {emissive:0x141414, emissiveIntensity:0.3});
+      main.position.y = baseH + mainH/2;
+      // corner towers
+      const towerPos = [[-0.55*s,-0.55*s],[0.55*s,-0.55*s],[-0.55*s,0.55*s],[0.55*s,0.55*s]];
+      towerPos.forEach(([tx,tz])=>{
+        const t = addCyl(g, 0.3*s, mainH*1.25, 0x8a8580);
+        t.position.set(tx, baseH + mainH*1.25/2, tz);
+        const c = addCone(g, 0.32*s, 0.42*s, 0x6f6a66);
+        c.position.set(tx, baseH + mainH*1.25 + 0.21*s, tz);
+      });
+      // gate
+      const gate = addBox(g, 0.55*s, 0.4*s, 0.12, 0x5d4030);
+      gate.position.set(0, baseH+0.2*s, mainD/2);
+      // flag pole
+      const pole = mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 6), lam('p', 0x4a4238));
+      pole.position.set(0, baseH + mainH + 0.5, 0);
+      g.add(pole);
+      const flag = mesh(new THREE.PlaneGeometry(0.42, 0.28), lam('f', 0xd45b3a));
+      flag.position.set(0.21, baseH + mainH + 0.5 + 0.14, 0);
+      flag.name = 'flag';
+      g.add(flag);
+      // crenellations
+      for(let i=-2;i<=2;i++){
+        const cren = addBox(g, 0.14, 0.2, 0.14, 0x8a8580);
+        cren.position.set(i*0.28*s, baseH+mainH+0.1, mainD/2-0.05);
+      }
+      break;
+    }
+    case 'gold_mine': {
+      // small wooden shack over golden rock
+      const base = addBox(g, 1.15, 0.5, 1.15, 0x8a7a55);
+      base.position.y = baseH + 0.25;
+      const rock = addSphere(g, 0.42, 0xc9a44d, {emissive:0x7a5c14, emissiveIntensity:0.6});
+      rock.position.y = baseH + 0.75;
+      const roof = addCone(g, 0.85, 0.5, 0x6e5b2e);
+      roof.position.y = baseH + 0.78;
+      const beamL = addBox(g, 0.1, 0.1, 1.0, 0x4a3a1e);
+      beamL.position.set(-0.4, baseH+0.52, 0);
+      const beamR = addBox(g, 0.1, 0.1, 1.0, 0x4a3a1e);
+      beamR.position.set(0.4, baseH+0.52, 0);
+      const door = addBox(g, 0.34, 0.4, 0.06, 0x3a2a14);
+      door.position.set(0, baseH+0.2, 0.58);
+      break;
+    }
+    case 'lumber_camp': {
+      // log pile + tent
+      const tent = addCone(g, 0.6, 0.85, 0x7a5b2e);
+      tent.position.set(-0.35, baseH+0.42, 0.35);
+      const tentDoor = addBox(g, 0.4, 0.42, 0.06, 0x3a2a14);
+      tentDoor.position.set(-0.35, baseH+0.21, 0.92);
+      const pile = new THREE.Group();
+      for(let i=0;i<4;i++){
+        const log = mesh(new THREE.CylinderGeometry(0.09,0.09,1.0,6), lam('log', 0x6e5230));
+        log.rotation.z = Math.PI/2;
+        log.position.set(0.45, baseH+0.1+i*0.16, 0);
+        pile.add(log);
+      }
+      const logEnd = mesh(new THREE.CylinderGeometry(0.1,0.1,0.16,6), lam('log2', 0x8a6a3e));
+      logEnd.rotation.x = Math.PI/2;
+      logEnd.position.set(0.45, baseH+0.1, 0.5);
+      pile.add(logEnd);
+      g.add(pile);
+      break;
+    }
+    case 'farm': {
+      // small house + wheat field rows
+      const house = addBox(g, 0.9, 0.5, 0.9, 0x9a6a3e);
+      house.position.set(-0.4, baseH+0.25, 0.35);
+      const houseRoof = addCone(g, 0.7, 0.35, 0x7a4a2e);
+      houseRoof.position.set(-0.4, baseH+0.55, 0.35);
+      houseRoof.rotation.z = Math.PI/2;
+      houseRoof.scale.set(0.9,1,0.9);
+      for(let i=0;i<3;i++){
+        const row = addBox(g, 1.1, 0.1, 0.18, 0xc9b458);
+        row.position.set(0.45, baseH+0.05, -0.3 + i*0.3);
+      }
+      for(let i=0;i<3;i++){
+        const row = addBox(g, 0.18, 0.1, 1.1, 0xc9b458);
+        row.position.set(-0.4, baseH+0.05, 0.45);
+      }
+      break;
+    }
+    case 'quarry': {
+      // stone blocks + crane-ish
+      const block1 = addBox(g, 0.5, 0.4, 0.5, 0x8d9199);
+      block1.position.set(-0.4, baseH+0.2, -0.3);
+      const block2 = addBox(g, 0.35, 0.3, 0.35, 0x9da1a9);
+      block2.position.set(0.45, baseH+0.15, -0.2);
+      const block3 = addBox(g, 0.3, 0.5, 0.3, 0x7d8189);
+      block3.position.set(0.2, baseH+0.25, 0.5);
+      const crane = addBox(g, 0.08, 1.0, 0.08, 0x4a4238);
+      crane.position.set(-0.5, baseH+0.5, 0.4);
+      const arm = addBox(g, 0.8, 0.07, 0.07, 0x4a4238);
+      arm.position.set(-0.1, baseH+1.0, 0.4);
+      const rope = addBox(g, 0.03, 0.3, 0.03, 0x6e5230);
+      rope.position.set(0.3, baseH+0.85, 0.4);
+      break;
+    }
+    case 'barracks': {
+      // long tent + banner
+      const tent = addBox(g, 1.5, 0.7, 0.9, 0x6e5b2e);
+      tent.position.y = baseH + 0.35;
+      const roof = addCone(g, 1.05, 0.6, 0x5a4a26);
+      roof.position.y = baseH + 0.8;
+      roof.rotation.z = Math.PI/2;
+      roof.scale.set(1.0, 1.2, 1.0);
+      const pole = mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), lam('p', 0x4a4238));
+      pole.position.set(0.9, baseH+0.6, 0);
+      g.add(pole);
+      const banner = mesh(new THREE.PlaneGeometry(0.3, 0.2), lam('bn', 0xef6a58));
+      banner.position.set(1.1, baseH+0.95, 0);
+      banner.name = 'banner';
+      g.add(banner);
+      break;
+    }
+  }
+
+  // level marker — floating diamond; color scales with level
+  const lvColor = level>=8 ? 0xff6a5a : level>=5 ? 0xffd48e : level>=3 ? 0x9fe08f : 0xffd48e;
+  const dia = mesh(
+    new THREE.OctahedronGeometry(0.14),
+    new THREE.MeshBasicMaterial({color:lvColor, transparent:true, opacity:0.9})
+  );
+  dia.position.y = baseH + 1.05;
+  dia.name = 'leveldiamond';
+  g.add(dia);
+  const glowRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.28, 0.5, 20),
+    new THREE.MeshBasicMaterial({color:lvColor, side:THREE.DoubleSide, transparent:true, opacity:0.35})
+  );
+  glowRing.rotation.x = -Math.PI/2;
+  glowRing.position.y = 0.06;
+  g.add(glowRing);
+
+  g.position.set(cxp, 0, czp);
+  g.userData = {kind:'building', x:x, y:y, type:type, level:level};
+  return g;
+}
+
+function spawnBuilding(b){
+  const key = b.x+','+b.y;
+  const existing = gl.buildings.get(key);
+  if(existing){
+    gl.world.remove(existing.obj);
+    existing.obj.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
+  }
+  const obj = buildBuilding(b.type, b.level, b.x, b.y);
+  // pop-in animation
+  obj.scale.setScalar(0.01);
+  obj.userData.popIn = {t:0};
+  gl.world.add(obj);
+  gl.buildings.set(key, {b, obj});
+
+  // hide marker if present
+  const m = gl.markers.get(key);
+  if(m) m.visible = false;
+}
+
+function syncWorld(){
+  if(!gl.world) return; // 3D not initialized yet — buildWorld will handle it
+  // remove buildings that no longer exist
+  gl.buildings.forEach((entry, key)=>{
+    const [x,y] = key.split(',').map(Number);
+    const still = (state.data.buildings||[]).some(b=>b.x===x && b.y===y);
+    if(!still){
+      gl.world.remove(entry.obj);
+      entry.obj.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
+      gl.buildings.delete(key);
+      const m = gl.markers.get(key);
+      if(m) m.visible = true;
+    }
+  });
+  (state.data.buildings||[]).forEach(b=>{
+    const key = b.x+','+b.y;
+    const e = gl.buildings.get(key);
+    if(e && (e.b.level!==b.level || e.b.type!==b.type)){
+      gl.world.remove(e.obj);
+      e.obj.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
+      gl.buildings.delete(key);
+      spawnBuilding(b);
+    } else if(!e){
+      spawnBuilding(b);
+    }
+  });
+  drawMinimap();
+}
+
+/* ============================================================
+ * Camera — free orbit
+ * ============================================================ */
+gl.centerOnCastle = function(){
+  const castle = (state.data.buildings||[]).find(b=>b.type==='castle');
+  const cx = castle ? castle.x*CELL - WORLD_HALF : 0;
+  const cz = castle ? castle.y*CELL - WORLD_HALF : 0;
+  gl.cam.target.set(cx, 0, cz);
+  gl.cam.theta = 0.85;
+  gl.cam.phi = 1.02;
+  gl.cam.radius = 15.5;
+  gl.cam.moving = true;
+};
+
+function updateCamera(dt){
+  const c = gl.cam;
+  // damping
+  c.theta += (c.dTheta)*0.12;
+  c.phi   += (c.dPhi)*0.12;
+  c.radius += (c.dRadius)*0.15;
+  c.dTheta *= 0.88;
+  c.dPhi *= 0.88;
+  c.dRadius *= 0.82;
+
+  c.phi = Math.max(0.28, Math.min(1.42, c.phi));
+  c.radius = Math.max(6.5, Math.min(26, c.radius));
+
+  const cosP = Math.cos(c.phi);
+  const sinP = Math.sin(c.phi);
+  const x = c.target.x + c.radius * cosP * Math.sin(c.theta);
+  const y = c.target.y + c.radius * sinP;
+  const z = c.target.z + c.radius * cosP * Math.cos(c.theta);
+
+  gl.camera.position.x += (x - gl.camera.position.x) * (c.moving ? 0.12 : 1);
+  gl.camera.position.y += (y - gl.camera.position.y) * (c.moving ? 0.12 : 1);
+  gl.camera.position.z += (z - gl.camera.position.z) * (c.moving ? 0.12 : 1);
+  gl.camera.lookAt(c.target);
+  if(Math.abs(x-gl.camera.position.x) < 0.02 && Math.abs(y-gl.camera.position.y) < 0.02) c.moving = false;
+}
+
+/* ============================================================
+ * Pointer input
+ * ============================================================ */
+let pointer = {down:false, moved:false, x0:0,y0:0, x:0,y:0, lastX:0,lastY:0, pinchDist:0, wasPinch:false};
+let raycaster = null;
+let mouseNDC = null;
+function ensureRaycaster(){
+  if(!raycaster){
+    raycaster = new THREE.Raycaster();
+    mouseNDC = new THREE.Vector2();
+  }
+}
+
+function setNDC(e){
+  ensureRaycaster();
+  const rect = $('#gl-canvas').getBoundingClientRect();
+  mouseNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+}
+
+function pick(e){
+  ensureRaycaster();
+  setNDC(e);
+  raycaster.setFromCamera(mouseNDC, gl.camera);
+  const arr = raycaster.intersectObjects(gl.world.children, true);
+  for(const hit of arr){
+    // walk up to an object that carries selectable userData
+    let o = hit.object;
+    let best = null;
+    while(o){
+      if(o.userData && (o.userData.kind === 'tile' || o.userData.kind === 'marker' || o.userData.kind === 'building')){
+        best = o.userData;
+        break;
+      }
+      // skip pure decor groups (trees/rocks) by continuing up to parent
+      if(o.userData && o.userData.kind === undefined){
+        o = o.parent;
+        continue;
+      }
+      o = o.parent;
+    }
+    if(best) return best;
+  }
+  return null;
+}
+
+function onPointerDown(e){
+  const wrap = $('#view3d');
+  if(!wrap) return;
+  if(e.target.closest('.hud-top, .bottom-nav, .side-card, .minimap, .prod-pill, .help-pill, #modal, #panel-popup')) return;
+  pointer.down = true;
+  pointer.moved = false;
+  pointer.x0 = e.clientX; pointer.y0 = e.clientY;
+  pointer.x = e.clientX; pointer.y = e.clientY;
+  pointer.lastX = e.clientX; pointer.lastY = e.clientY;
+  wrap.classList.add('dragging');
+  try{ wrap.setPointerCapture(e.pointerId); }catch(_){}
+}
+
+function onPointerMove(e){
+  if(!pointer.down || pointer.wasPinch) return;
+  const dx = e.clientX - pointer.lastX;
+  const dy = e.clientY - pointer.lastY;
+  pointer.lastX = e.clientX; pointer.lastY = e.clientY;
+  if(Math.abs(e.clientX - pointer.x0) + Math.abs(e.clientY - pointer.y0) > 6) pointer.moved = true;
+  // orbit
+  gl.cam.dTheta -= dx * 0.008;
+  gl.cam.dPhi -= dy * 0.006;
+  gl.cam.moving = true;
+}
+
+function onPointerUp(e){
+  if(e.touches && e.touches.length === 2){
+    // still pinching — keep wasPinch
+    pointer.wasPinch = true;
+  } else if(!pointer.down){
+    pointer.wasPinch = false;
+    return;
+  }
+  pointer.down = false;
+  $('#view3d').classList.remove('dragging');
+  const wasPinch = pointer.wasPinch;
+  pointer.wasPinch = false;
+  if(pointer.moved || wasPinch){ pointer.moved=false; return; }  // it was a drag/pinch
+  // tap → select
+  const hit = pick(e);
+  if(hit){
+    if(hit.kind==='tile' || hit.kind==='marker' || hit.kind==='building'){
+      selectCell(hit.x, hit.y);
+    }
+  } else {
+    deselectCell();
+  }
+  pointer.moved = false;
+}
+
+function onWheel(e){
+  e.preventDefault();
+  const s = Math.pow(1.0015, e.deltaY);
+  gl.cam.dRadius += gl.cam.radius * (s - 1) * 1.0;
+  gl.cam.moving = true;
+}
+
+function onPinchStart(e){
+  if(e.touches.length !== 2) return;
+  pointer.pinchDist = Math.hypot(
+    e.touches[0].clientX - e.touches[1].clientX,
+    e.touches[0].clientY - e.touches[1].clientY
+  );
+  pointer.wasPinch = true;
+  pointer.moved = true;
+}
+
+function onPinchMove(e){
+  if(e.touches.length !== 2) return;
+  const d = Math.hypot(
+    e.touches[0].clientX - e.touches[1].clientX,
+    e.touches[0].clientY - e.touches[1].clientY
+  );
+  if(pointer.pinchDist > 0){
+    gl.cam.dRadius += (pointer.pinchDist - d) * 0.05;
+    gl.cam.moving = true;
+  }
+  pointer.pinchDist = d;
+  pointer.moved = true;
+}
+
+function initPointer(){
+  const wrap = $('#view3d');
+  const canvas = $('#gl-canvas');
+
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, {passive:false});
+  canvas.addEventListener('touchstart', onPinchStart, {passive:true});
+  canvas.addEventListener('touchmove', onPinchMove, {passive:true});
+
+  // hover highlight
+  canvas.addEventListener('pointermove', (e)=>{
+    if(pointer.down) return;
+    const hit = pick(e);
+    const key = hit ? (hit.x+','+hit.y) : null;
+    if(key !== gl.hoveredCell){
+      gl.hoveredCell = key;
+      updateHoverHighlight(key);
+    }
+  });
+  canvas.addEventListener('pointerleave', ()=>{
+    gl.hoveredCell = null;
+    updateHoverHighlight(null);
+  });
+}
+
+function updateHoverHighlight(key){
+  // raise hovered tile (keep selected tile raised)
+  const tiles = gl.tiles.children;
+  const selectedKey = gl.selectedCell ? gl.selectedCell[0]+','+gl.selectedCell[1] : null;
+  for(const t of tiles){
+    if(t.name === 'tile'){
+      const k = t.userData.x+','+t.userData.y;
+      const isSel = k === selectedKey;
+      const isHover = k === key;
+      t.position.y = (isSel || isHover) ? 0.445 : 0.25;
+    }
+  }
+  showHoverHint(key);
+}
+
+function showHoverHint(key){
+  const hint = $('#float-hint');
+  if(!hint || !key || !gl.camera || !gl.renderer){
+    if(hint) hint.classList.remove('show');
+    return;
+  }
+  const [x,y] = key.split(',').map(Number);
+  const plot = plotAt(x,y);
+  const b = buildAt(x,y);
+  const bi = cat().buildings;
+  let text = '';
+  if(b){
+    const info = bi[b.type]||{name:b.type};
+    text = (BUILD_ICON[b.type]||info.icon||'🏠') + ' ' + info.name + ' · سطح ' + b.level;
+  } else if(plot){
+    const terrIcon = TERRAIN_ICON[plot.terrain] || plot.terrain_icon || '';
+    text = (terrIcon+' '+plot.terrain_name) + (plot.blurb ? ' — '+plot.blurb : '');
+  } else {
+    hint.classList.remove('show');
+    return;
+  }
+  // project world center onto screen
+  const worldPos = new THREE.Vector3(x*CELL-WORLD_HALF, 1.4, y*CELL-WORLD_HALF);
+  const p = worldPos.clone().project(gl.camera);
+  const w = gl.renderer.domElement.clientWidth;
+  const h = gl.renderer.domElement.clientHeight;
+  const sx = (p.x*0.5+0.5)*w;
+  const sy = (-p.y*0.5+0.5)*h;
+  hint.textContent = text;
+  hint.style.left = Math.round(sx)+'px';
+  hint.style.top = Math.round(sy)+'px';
+  hint.classList.add('show');
+}
+
+function initKeys(){
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === 'Escape'){
+      if(state.selectedCell){ deselectCell(); return; }
+    }
+  });
+}
+
+/* selection */
+function selectCell(x, y){
+  const key = x+','+y;
+  state.selectedCell = [x,y];
+  gl.selectedCell = [x,y];
+  // ring
+  gl.selectionRing.visible = true;
+  gl.selectionRing.position.set(x*CELL-WORLD_HALF, 0.12, y*CELL-WORLD_HALF);
+  // flash hover raise for selection
+  const tiles = gl.tiles.children;
+  for(const t of tiles){
+    if(t.name === 'tile' && t.userData.x===x && t.userData.y===y){
+      t.position.y = 0.42;
+    }
+  }
+  showSideCard(x,y);
+}
+
+function deselectCell(){
+  state.selectedCell = null;
+  gl.selectedCell = null;
+  gl.selectionRing.visible = false;
+  hideSideCard();
+  // reset raised tile
+  const tiles = gl.tiles.children;
+  for(const t of tiles){
+    if(t.name === 'tile') t.position.y = 0.25;
+  }
+  updateHoverHighlight(gl.hoveredCell);
+}
+
+/* ---------- side card ---------- */
+function plotAt(x,y){
+  return (mapInfo().plots||[]).find(p=>p.x===x && p.y===y) || null;
+}
+function buildAt(x,y){
+  return (state.data.buildings||[]).find(b=>b.x===x && b.y===y) || null;
+}
+
+function showSideCard(x,y){
+  const plot = plotAt(x,y);
+  if(!plot){ hideSideCard(); return; }
+  const b = buildAt(x,y);
+  const bi = cat().buildings;
+  const body = $('#side-body');
+  let html = '';
+  if(b){
+    const info = bi[b.type]||{name:b.type, icon:'🏠', prod:{}};
+    const icon = BUILD_ICON[b.type] || info.icon || '🏠';
+    const prod = Object.entries(info.prod||{}).map(([k,v])=>`${RES_ICO[k]}${v*b.level}/س`).join(' ');
+    html = `
+      <button class="side-hide" id="side-hide-inner" aria-label="بستن">×</button>
+      <div class="side-title">${icon} ${info.name||b.type} <span style="opacity:.75;font-size:.85rem">سطح ${b.level}</span></div>
+      <div class="side-sub">${prod ? 'تولید: '+prod : 'ساختمان خدماتی'}</div>
+      <button class="side-btn" id="side-upgrade">ارتقا به سطح ${b.level+1}</button>
+      <button class="side-btn ghost" id="side-inspect">جزئیات</button>
+    `;
+  } else {
+    const allowed = (plot.allowed||[]).filter(t=>bi[t]);
+    const terrIcon = TERRAIN_ICON[plot.terrain] || plot.terrain_icon || '';
+    html = `
+      <button class="side-hide" id="side-hide-inner" aria-label="بستن">×</button>
+      <div class="side-title">${terrIcon} ${plot.terrain_name||'زمین'}</div>
+      <div class="side-sub">${plot.blurb||''}</div>
+      <div class="mini-cost">${costHtml(bi[allowed[0]]?.cost||{})}</div>
+      <button class="side-btn" id="side-build">ساخت ${allowed[0] ? bi[allowed[0]].name : ''}</button>
+      <div class="side-tagline">${allowed.map(t=>bi[t]?.name).filter(Boolean).join('، ')}</div>
+    `;
+  }
+  body.innerHTML = html;
+  $('#side-card').classList.remove('hidden');
+  // handlers — use captured element to avoid stacking listeners
+  const closeBtn = $('#side-hide');
+  const closeInner = $('#side-hide-inner');
+  if(closeBtn && !closeBtn.dataset.hooked){ closeBtn.dataset.hooked='1'; closeBtn.addEventListener('click', hideSideCard); }
+  if(closeInner && !closeInner.dataset.hooked){ closeInner.dataset.hooked='1'; closeInner.addEventListener('click', hideSideCard); }
+  if(b){
+    $('#side-upgrade').onclick = ()=> openUpgrade(b);
+    $('#side-inspect').onclick = ()=> openUpgrade(b);
+  } else {
+    $('#side-build').onclick = ()=> openBuild(plot);
+  }
+}
+
+function hideSideCard(){
+  $('#side-card').classList.add('hidden');
+  $('#side-body').innerHTML = '';
+}
+
+/* ---------- minimap ---------- */
+function drawMinimap(){
+  const cv = $('#minimap-canvas');
+  if(!cv) return;
+  const ctx = cv.getContext('2d');
+  const S = cv.width;
+  ctx.clearRect(0,0,S,S);
+  const pad = 6;
+  const cell = (S - pad*2) / GRID;
+  const plots = mapInfo().plots||[];
+  plots.forEach(p=>{
+    const tc = TERRAIN_COLORS[p.terrain] || TERRAIN_COLORS.village;
+    const col = '#'+new THREE.Color(tc.main).getHexString();
+    ctx.fillStyle = col;
+    ctx.fillRect(pad + p.x*cell, pad + p.y*cell, cell, cell);
+  });
+  (state.data.buildings||[]).forEach(b=>{
+    const tc = TERRAIN_COLORS.farm;
+    const col = '#'+new THREE.Color(0xffd48e).getHexString();
+    ctx.fillStyle = col;
+    ctx.fillRect(pad + b.x*cell + 3, pad + b.y*cell + 3, cell-6, cell-6);
+  });
+  // view indicator
+  if(gl.camera){
+    const t = gl.cam.target;
+    const cx = pad + ((t.x + WORLD_HALF)/CELL)*cell;
+    const cy = pad + ((t.z + WORLD_HALF)/CELL)*cell;
+    ctx.strokeStyle = 'rgba(255,212,142,.9)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, Math.PI*2);
+    ctx.stroke();
+  }
+}
+
+/* click minimap → move camera there */
+(function initMinimap(){
+  const mm = $('#minimap');
+  const cv = $('#minimap-canvas');
+  if(!mm || !cv) return;
+  mm.addEventListener('click', (e)=>{
+    if(!gl.camera || !gl.world) return;
+    const rect = cv.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    const S = cv.width;
+    const pad = 6;
+    const cell = (S - pad*2) / GRID;
+    const ix = (px*S - pad) / cell;
+    const iy = (py*S - pad) / cell;
+    // world coords of that grid-index center
+    const worldX = (ix - (GRID-1)/2) * CELL;
+    const worldZ = (iy - (GRID-1)/2) * CELL;
+    gl.cam.target.set(worldX, 0, worldZ);
+    gl.cam.moving = true;
+  });
+})();
+
+function onResize(){
+  const wrap = $('#view3d');
+  if(!wrap || !gl.renderer) return;
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  gl.camera.aspect = w/h;
+  gl.camera.updateProjectionMatrix();
+  gl.renderer.setSize(w, h, false);
+}
+
+/* ---------- animation loop ---------- */
+function animate(){
+  if(!gl.renderer) return;
+  gl.raf = requestAnimationFrame(animate);
+  const dt = Math.min(gl.clock.getDelta(), 0.05);
+  const t = gl.clock.elapsedTime;
+
+  updateCamera(dt);
+
+  // water waves (based on stored base heights to avoid accumulation)
+  if(gl.water && gl.waterVerts && gl.waterBase){
+    gl.waterTime += dt;
+    const arr = gl.waterVerts.array;
+    const base = gl.waterBase;
+    for(let i=0;i<arr.length;i+=3){
+      const x = arr[i], z = arr[i+2];
+      arr[i+1] = base[i+1] + Math.sin(x*0.6 + gl.waterTime*1.4)*0.05 + Math.cos(z*0.5 + gl.waterTime*1.1)*0.05;
+    }
+    gl.waterVerts.needsUpdate = true;
+  }
+
+  // clouds drift
+  if(gl.clouds){
+    gl.clouds.children.forEach((c,i)=>{
+      c.position.x += dt*0.03;
+      if(c.position.x > 16) c.position.x = -16;
+    });
+  }
+
+  // selection ring pulse
+  if(gl.selectionRing.visible){
+    const s = 1 + Math.sin(t*3.5)*0.06;
+    gl.selectionRing.scale.set(s,s,s);
+  }
+
+  // sparks
+  gl.sparks.forEach(s=>{
+    s.position.y += Math.sin(t*2 + s.position.x)*dt*0.15 + dt*s.userData.speed*0.2;
+    if(s.position.y > 9) s.position.y = 1;
+  });
+
+  // markers float
+  gl.markers.forEach(m=>{
+    if(m.visible){
+      m.position.y = 0.72 + Math.sin(t*2.2 + m.position.x)*0.06;
+    }
+  });
+
+  // pop-in animations
+  gl.buildings.forEach((entry, key)=>{
+    const o = entry.obj;
+    if(o.userData.popIn){
+      o.userData.popIn.t += dt*1.6;
+      const p = Math.min(1, o.userData.popIn.t);
+      const s = 0.01 + (1-0.01)*easeOutBack(p);
+      o.scale.setScalar(s);
+      if(p>=1) delete o.userData.popIn;
+    }
+  });
+
+  // flag/banner wave
+  gl.world.traverse(o=>{
+    if(o.name==='flag' || o.name==='banner'){
+      o.rotation.y = Math.sin(t*3 + o.position.x)*0.25;
+    }
+  });
+
+  gl.renderer.render(gl.scene, gl.camera);
+}
+
+function easeOutBack(x){
+  const c1 = 1.70158, c3 = c1+1;
+  return 1 + c3*Math.pow(x-1, 3) + c1*Math.pow(x-1, 2);
+}
+
+/* ---------- Boot ---------- */
+(async function boot(){
+  if(!state.token) return;
+  // wait for Three.js if CDN still loading
+  if(typeof THREE === 'undefined'){
+    await new Promise(res=>{
+      const check = ()=> typeof THREE !== 'undefined' ? res() : setTimeout(check, 120);
+      check();
+    });
+  }
+  try{
+    state.data = await api('/api/state', undefined, 'GET');
+    enterGame();
+  }catch(_){
+    localStorage.removeItem('castel_token');
+    state.token = '';
+  }
+})();
+
+// start animation when screen visible
+(function watchStart(){
+  const obs = new MutationObserver(()=>{
+    const gameVisible = !$('#screen-game')?.classList.contains('hidden');
+    if(gameVisible && gl.renderer && !gl.raf){
+      animate();
+    }
+    if(!gameVisible && gl.raf){
+      cancelAnimationFrame(gl.raf);
+      gl.raf = 0;
+    }
+  });
+  obs.observe(document.body, {attributes:true, attributeFilter:['class'], subtree:true});
+})();
+</script>
+</body>
+</html>
