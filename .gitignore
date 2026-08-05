@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+game.db
+game.db.telegram.bak
+.env
+*.log
+.DS_Store

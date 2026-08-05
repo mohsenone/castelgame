@@ -1,0 +1,17 @@
+[Unit]
+Description=CastelGame — browser MMORTS (web, no Telegram)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/castelgame
+Environment=PORT=3060
+Environment=GAME_DB=/root/castelgame/game.db
+ExecStart=/root/castelgame/.venv/bin/python /root/castelgame/main.py
+Restart=always
+RestartSec=5
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

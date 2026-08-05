@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>قلعه — CastelGame</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=El+Messiri:wght@400;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#0b0a0e; --bg2:#121116; --card:#1a1820; --card2:#24222c;
+  --gold:#ffd48e; --gold2:#a58b5c; --text:#f5f2ea; --muted:rgba(245,242,234,.58);
+  --green:#5dcf6e; --red:#ef6a58; --blue:#3aaef0;
+  --border:rgba(255,212,142,.22);
+  --grad:linear-gradient(135deg,#8f7a52 0%,#ffd48e 48%,#c9a46a 100%);
+  --glass:rgba(12,11,16,.78);
+  --shadow:0 18px 50px rgba(0,0,0,.45);
+  --radius:16px;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:"Nunito","El Messiri",system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:none;background:none}
+.hidden{display:none!important}
+::selection{background:rgba(255,212,142,.35);color:#1a1408}
+
+/* ===== Login ===== */
+#screen-login{
+  min-height:100%;height:100%;overflow:auto;
+  display:flex;align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% -10%, rgba(255,212,142,.16), transparent 55%),
+    radial-gradient(ellipse 40% 40% at 100% 100%, rgba(58,174,240,.1), transparent 50%),
+    radial-gradient(ellipse 30% 30% at 0% 80%, rgba(93,207,110,.06), transparent 45%),
+    var(--bg);
+  padding:24px
+}
+.login-card{
+  width:min(100%,400px);background:rgba(22,20,28,.88);
+  border:1px solid var(--border);border-radius:24px;padding:34px 28px;
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
+}
+.login-logo{text-align:center;margin-bottom:22px}
+.login-logo .castle{
+  font-size:3.1rem;filter:drop-shadow(0 0 24px rgba(255,212,142,.45));
+  animation:bob 3.5s ease-in-out infinite
+}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.login-logo h1{
+  font-family:"El Messiri",sans-serif;font-size:2.5rem;font-weight:700;
+  background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;
+  line-height:1.1;margin-top:6px
+}
+.login-logo p{color:var(--muted);font-size:.9rem;margin-top:8px}
+.tabs-auth{display:flex;gap:4px;background:rgba(0,0,0,.35);border-radius:14px;padding:4px;margin-bottom:18px;border:1px solid rgba(255,255,255,.05)}
+.tabs-auth button{flex:1;padding:11px;border-radius:11px;font-weight:700;color:var(--muted);transition:.2s var(--ease)}
+.tabs-auth button.active{background:var(--grad);color:#1a1408;box-shadow:0 4px 16px rgba(255,212,142,.25)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:.78rem;color:var(--muted);margin-bottom:6px;font-weight:700}
+.field input{
+  width:100%;padding:13px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.08);
+  background:rgba(0,0,0,.35);outline:none;transition:border-color .2s, box-shadow .2s
+}
+.field input:focus{border-color:rgba(255,212,142,.55);box-shadow:0 0 0 3px rgba(255,212,142,.12)}
+.btn-primary{
+  width:100%;padding:14px;border-radius:14px;font-weight:800;font-size:1rem;
+  background:var(--grad);color:#1a1408;margin-top:8px;
+  box-shadow:0 10px 28px rgba(255,212,142,.22);transition:transform .15s var(--ease),box-shadow .15s
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 14px 34px rgba(255,212,142,.35)}
+.btn-primary:disabled{opacity:.5;transform:none}
+.auth-error{color:var(--red);font-size:.85rem;min-height:1.2em;margin-top:10px;text-align:center}
+.login-hint{margin-top:18px;font-size:.75rem;color:var(--muted);text-align:center;line-height:1.55}
+
+/* ===== Crusader-wars shell: compact top HUD + 3D map ===== */
+#screen-game{
+  height:100%;display:flex;flex-direction:column;position:relative;
+  overflow:hidden;background:#0a0c10
+}
+
+/* top bar = ~1/3 width, single compact row */
+.topbar-wrap{
+  position:relative;z-index:50;flex-shrink:0;width:100%;
+  display:flex;justify-content:center;padding:8px 10px 0;
+  background:linear-gradient(180deg,#121018 0%, #0c0d12 100%);
+  border-bottom:1px solid rgba(255,212,142,.18)
+}
+.topbar{
+  width:min(34%, 380px);max-width:calc(100% - 16px);
+  display:flex;align-items:center;justify-content:space-between;gap:6px;
+  padding:5px 8px;min-height:34px;border-radius:12px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,212,142,.22);
+  box-shadow:0 4px 16px rgba(0,0,0,.25)
+}
+@media(max-width:720px){.topbar{width:min(92%, 420px)}}
+.topbar-row{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.brand{
+  display:flex;align-items:center;gap:3px;font-weight:800;color:var(--gold);
+  font-family:"El Messiri",sans-serif;font-size:.78rem;white-space:nowrap
+}
+.brand span:first-child{font-size:.85rem}
+.resources{display:flex;flex-wrap:nowrap;gap:3px;justify-content:center;flex:1;min-width:0;overflow:hidden}
+.res{
+  background:rgba(0,0,0,.28);border:1px solid rgba(255,212,142,.14);
+  padding:2px 5px;border-radius:999px;font-size:.62rem;font-weight:800;
+  display:inline-flex;align-items:center;gap:2px;white-space:nowrap;transition:background .2s
+}
+.res.flash{animation:resFlash .45s ease}
+@keyframes resFlash{0%{background:rgba(255,212,142,.28)}100%{background:rgba(0,0,0,.28)}}
+.user-chip{font-size:.6rem;color:var(--muted);display:flex;align-items:center;gap:4px;flex-shrink:0;max-width:28%}
+.user-chip #who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:7em}
+.user-chip button{
+  color:#1a1408;font-size:.58rem;font-weight:800;padding:3px 6px;border-radius:7px;
+  background:var(--grad);border:none;flex-shrink:0
+}
+
+.game-body{flex:1;min-height:0;position:relative;overflow:hidden;background:#0a0c10}
+.city-panel{position:absolute;inset:0;z-index:1}
+.city-header{display:none}
+
+/* Viewport: one continuous map, swipe to explore */
+.realm-wrap{
+  position:absolute;inset:0;overflow:hidden;
+  touch-action:none;cursor:grab;user-select:none;
+  background:#0b1520
+}
+.realm-wrap.is-dragging{cursor:grabbing}
+.realm-wrap::after{
+  content:"";position:absolute;inset:0;z-index:20;pointer-events:none;
+  box-shadow:inset 0 0 70px rgba(0,0,0,.4);
+  background:radial-gradient(ellipse 75% 65% at 50% 45%, transparent 45%, rgba(0,0,0,.22) 100%)
+}
+
+/* Single seamless world map (not tiles) */
+.realm-world{
+  position:absolute;left:0;top:0;
+  width:400%;height:225%; /* sized in JS from image aspect */
+  will-change:transform;
+  transform:translate3d(0,0,0);
+  background:#1a2218 center/cover no-repeat;
+  background-image:url('/static/assets/map-world.jpg');
+  box-shadow:0 20px 60px rgba(0,0,0,.4)
+}
+.realm-tiles{display:none!important}
+
+.realm-content{
+  position:absolute;inset:0;z-index:4;
+  pointer-events:none
+}
+.realm-content .plot{pointer-events:auto}
+.realm-fx{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+
+.pan-hint{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:25;
+  font-size:.62rem;font-weight:700;color:rgba(255,255,255,.7);
+  background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.12);
+  padding:5px 12px;border-radius:999px;pointer-events:none;
+  backdrop-filter:blur(6px);animation:hintFade 7s ease forwards
+}
+@keyframes hintFade{
+  0%,65%{opacity:1}
+  100%{opacity:0;visibility:hidden}
+}
+.ember,.leaf,.mist{position:absolute;border-radius:50%;opacity:.45;animation:floatY linear infinite}
+.ember{width:3px;height:3px;background:#ffd48e;box-shadow:0 0 8px #ffb84a}
+.leaf{width:5px;height:5px;background:#5a9a4a;border-radius:2px 5px}
+.mist{width:36px;height:12px;background:rgba(255,255,255,.06);filter:blur(5px);border-radius:20px}
+@keyframes floatY{
+  0%{transform:translateY(10px);opacity:0}
+  25%{opacity:.5}
+  100%{transform:translateY(-100px) translateX(12px);opacity:0}
+}
+
+/* subtle region marks (center kingdom) */
+.zone-label{
+  position:absolute;z-index:4;pointer-events:none;
+  font-size:.55rem;font-weight:700;padding:2px 6px;border-radius:999px;
+  color:rgba(255,255,255,.55);background:rgba(0,0,0,.28);
+  border:1px solid rgba(255,255,255,.08);white-space:nowrap;opacity:.75
+}
+
+/* Buildings — same zoom, positioned on the big world (center kingdom) */
+.plot{
+  position:absolute;z-index:6;
+  width:56px;cursor:pointer;user-select:none;border:none;background:none;padding:0;
+  transform:translate(-50%,-88%) scale(var(--d,1));
+  transition:transform .2s var(--ease), filter .2s
+}
+.plot:hover,.plot:focus-visible{
+  z-index:16;outline:none;filter:brightness(1.08);
+  transform:translate(-50%,-96%) scale(calc(var(--d,1) * 1.08))
+}
+.plot:active{transform:translate(-50%,-90%) scale(calc(var(--d,1) * .97))}
+.plot-pin{position:relative;display:flex;flex-direction:column;align-items:center}
+
+.plot-glow{
+  position:absolute;bottom:6px;left:50%;width:36px;height:12px;transform:translate(-50%,0);
+  border-radius:50%;filter:blur(3px);opacity:.5;pointer-events:none;
+  background:rgba(20,15,8,.55)
+}
+.plot.terrain-forest .plot-glow{background:rgba(15,40,15,.5)}
+.plot.terrain-mountain .plot-glow{background:rgba(40,45,50,.55)}
+.plot.terrain-mine .plot-glow{background:rgba(70,50,8,.5)}
+.plot.terrain-farm .plot-glow{background:rgba(80,65,15,.45)}
+.plot.terrain-citadel .plot-glow{width:48px;height:14px;background:rgba(25,20,10,.55)}
+
+.plot-icon{
+  display:grid;place-items:center;line-height:1;position:relative;z-index:1;
+  font-size:1.85rem;border:none;background:transparent!important;box-shadow:none!important;
+  filter:
+    drop-shadow(0 1px 0 rgba(255,255,255,.12))
+    drop-shadow(0 4px 2px rgba(0,0,0,.4))
+    drop-shadow(0 12px 10px rgba(0,0,0,.28));
+  transition:filter .2s
+}
+.plot.filled.castle .plot-icon{
+  font-size:2.55rem;
+  filter:
+    drop-shadow(0 2px 0 rgba(255,220,150,.2))
+    drop-shadow(0 6px 3px rgba(0,0,0,.45))
+    drop-shadow(0 0 14px rgba(255,212,142,.2))
+}
+.plot.btype-gold_mine .plot-icon{font-size:1.7rem}
+.plot.btype-lumber_camp .plot-icon{font-size:1.9rem}
+.plot.btype-farm .plot-icon{font-size:1.85rem}
+.plot.btype-quarry .plot-icon{font-size:1.75rem}
+.plot.btype-barracks .plot-icon{font-size:1.75rem}
+.plot.btype-wall .plot-icon{font-size:1.65rem}
+.plot.btype-market .plot-icon{font-size:1.75rem}
+
+.plot.empty .plot-icon,
+.plot.empty .plot-icon.empty-site{
+  width:44px;height:44px;font-size:.9rem;color:rgba(255,250,230,.9);
+  background:rgba(255,255,255,.16)!important;border:2px dashed rgba(255,255,255,.5)!important;
+  border-radius:50%!important;filter:none;
+  box-shadow:0 0 0 3px rgba(0,0,0,.1)!important;
+  display:grid!important;place-items:center;position:relative
+}
+.plot.empty .site-hint{font-size:1.15rem;line-height:1;opacity:.95}
+.plot.empty .site-plus{
+  position:absolute;bottom:2px;inset-inline-end:4px;
+  font-size:.7rem;font-weight:900;color:#fff;
+  text-shadow:0 1px 2px #000;background:rgba(0,0,0,.35);
+  width:14px;height:14px;border-radius:50%;display:grid;place-items:center
+}
+.plot.empty.can-build .plot-icon{
+  border-color:rgba(255,230,160,.85)!important;background:rgba(255,230,160,.22)!important;
+  animation:pulseRing 2.5s ease-in-out infinite;cursor:pointer
+}
+.plot.empty.can-build:hover .plot-icon{
+  border-color:#ffd48e!important;background:rgba(255,212,142,.35)!important
+}
+.build-choice .cost-mini{
+  display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:6px;font-size:.65rem
+}
+.build-choice .cost-mini span{padding:2px 5px;font-size:.62rem}
+.plot.empty.can-build.terrain-forest .plot-icon{border-color:rgba(140,200,120,.65)!important;background:rgba(90,150,70,.22)!important}
+.plot.empty.can-build.terrain-mountain .plot-icon{border-color:rgba(170,180,190,.65)!important;background:rgba(120,130,140,.22)!important}
+.plot.empty.can-build.terrain-mine .plot-icon{border-color:rgba(220,180,60,.7)!important;background:rgba(190,140,30,.2)!important}
+.plot.empty.can-build.terrain-farm .plot-icon{border-color:rgba(220,200,90,.7)!important;background:rgba(190,170,50,.2)!important}
+@keyframes pulseRing{
+  0%,100%{box-shadow:0 0 0 0 rgba(255,230,160,.2),0 0 0 3px rgba(0,0,0,.08)}
+  50%{box-shadow:0 0 0 7px rgba(255,230,160,0),0 0 0 3px rgba(0,0,0,.08)}
+}
+
+.plot-badge{
+  position:absolute;top:-4px;inset-inline-end:2px;z-index:2;
+  min-width:15px;height:15px;padding:0 4px;border-radius:999px;
+  background:var(--grad);color:#1a1408;font-size:.55rem;font-weight:900;
+  display:grid;place-items:center;box-shadow:0 2px 5px rgba(0,0,0,.35)
+}
+.plot-label,.plot-prod{display:none!important}
+.plot.locked{opacity:.4;cursor:default}
+.plot.locked:hover{transform:translate(-50%,-88%) scale(var(--d,1));filter:none}
+.plot-smoke{
+  position:absolute;top:2px;left:50%;width:4px;height:4px;margin-left:-2px;
+  border-radius:50%;background:rgba(230,230,230,.55);animation:smoke 2.8s ease-in infinite;pointer-events:none
+}
+@keyframes smoke{
+  0%{transform:translateY(0) scale(1);opacity:.5}
+  100%{transform:translateY(-24px) scale(2);opacity:0}
+}
+
+/* donkey on the road from farms toward castle */
+.ambient-donkey{
+  position:absolute;z-index:5;pointer-events:none;
+  font-size:clamp(0.8rem, 0.4vw + 0.7rem, 1.1rem);line-height:1;
+  filter:drop-shadow(0 2px 2px rgba(0,0,0,.4));
+  animation:donkeyWalkWorld 40s linear infinite
+}
+@keyframes donkeyWalkWorld{
+  0%{left:28%;top:48%;opacity:0;transform:translate(-50%,-50%)}
+  8%{opacity:1}
+  30%{left:42%;top:42%}
+  55%{left:58%;top:38%}
+  78%{left:72%;top:34%}
+  92%{left:80%;top:30%;opacity:.85}
+  100%{left:84%;top:28%;opacity:0}
+}
+
+.map-legend{display:none} /* cleaner map */
+.prod-bar{
+  position:absolute;bottom:10px;left:50%;transform:translateX(-50%);z-index:12;
+  display:flex;flex-wrap:wrap;gap:4px;justify-content:center;pointer-events:none;
+  max-width:90%
+}
+.prod-bar span{
+  font-size:.58rem;font-weight:700;color:rgba(255,255,255,.8);
+  background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1);
+  padding:3px 7px;border-radius:999px;backdrop-filter:blur(6px);pointer-events:auto
+}
+
+.terrain-chip{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:12px;
+  background:rgba(255,212,142,.1);border:1px solid rgba(255,212,142,.28);
+  font-size:.82rem;font-weight:700;color:var(--gold);margin-bottom:12px
+}
+
+.bottom-nav{
+  position:relative;z-index:40;flex-shrink:0;width:100%;
+  display:flex;gap:5px;
+  padding:7px 10px calc(7px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(0deg,#121018,#0e0d14);
+  border-top:1px solid rgba(255,212,142,.22)
+}
+.bottom-nav button{
+  flex:1;min-width:0;padding:7px 3px;border-radius:11px;font-size:.68rem;font-weight:800;
+  color:var(--muted);transition:.18s var(--ease);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  background:rgba(255,255,255,.03);border:1px solid transparent
+}
+.bottom-nav button .tab-ico{font-size:1.05rem;line-height:1}
+.bottom-nav button:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.bottom-nav button.active{background:var(--grad);color:#1a1408}
+
+/* Panel popup */
+.panel-popup{
+  position:fixed;inset:0;z-index:120;
+  display:flex;align-items:center;justify-content:center;
+  padding:max(16px, env(safe-area-inset-top)) 16px;
+  background:rgba(0,0,0,.58);backdrop-filter:blur(6px)
+}
+.panel-popup.hidden{display:none!important}
+.panel-popup-box{
+  width:min(100%,460px);max-height:min(80vh,640px);
+  background:linear-gradient(165deg,#221f2a 0%,#141318 70%);
+  border:1px solid rgba(255,212,142,.38);border-radius:22px;
+  box-shadow:0 30px 90px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.06);
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:popIn .24s var(--ease)
+}
+@keyframes popIn{
+  from{opacity:0;transform:scale(.94) translateY(14px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+.panel-popup-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:15px 16px;border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0;
+  background:rgba(0,0,0,.15)
+}
+.panel-popup-head h3{
+  font-family:"El Messiri",sans-serif;font-size:1.25rem;font-weight:700;color:var(--gold);
+  display:flex;align-items:center;gap:8px
+}
+.btn-close{
+  width:38px;height:38px;border-radius:12px;flex-shrink:0;
+  display:grid;place-items:center;font-size:1.35rem;line-height:1;
+  color:#1a1408;background:var(--grad);font-weight:900;
+  box-shadow:0 4px 16px rgba(255,212,142,.28);transition:transform .15s
+}
+.btn-close:hover{transform:scale(1.06)}
+.panel-popup-body{padding:14px 16px 18px;overflow:auto;flex:1;overscroll-behavior:contain}
+.panel-section{display:none}
+.panel-section.active{display:block}
+
+.section-title{
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+  margin-bottom:12px;font-weight:800
+}
+.card-list{display:flex;flex-direction:column;gap:9px}
+.item-card{
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);
+  border-radius:14px;padding:12px 13px;
+  display:flex;justify-content:space-between;align-items:center;gap:10px;
+  transition:border-color .15s, background .15s, transform .15s
+}
+.item-card:hover{border-color:rgba(255,212,142,.28);background:rgba(255,212,142,.04)}
+.item-card .meta{display:flex;align-items:center;gap:11px;min-width:0}
+.item-card .icon{
+  width:44px;height:44px;border-radius:12px;
+  background:linear-gradient(145deg,rgba(255,212,142,.12),rgba(0,0,0,.25));
+  border:1px solid rgba(255,212,142,.15);
+  display:grid;place-items:center;font-size:1.25rem;flex-shrink:0
+}
+.item-card h4{font-size:.95rem;font-weight:800}
+.item-card p{font-size:.72rem;color:var(--muted);margin-top:3px;line-height:1.35}
+.btn{
+  padding:9px 13px;border-radius:11px;font-weight:800;font-size:.8rem;white-space:nowrap;
+  background:var(--grad);color:#1a1408;transition:opacity .15s, transform .15s
+}
+.btn:hover{opacity:.92;transform:translateY(-1px)}
+.btn.ghost{background:transparent;border:1px solid var(--border);color:var(--gold)}
+.btn.danger{background:linear-gradient(135deg,#c94a3a,#ef6a58);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.sm{padding:7px 11px;font-size:.75rem}
+
+.player-row{cursor:pointer}
+.player-row.selected{border-color:var(--gold);box-shadow:0 0 0 1px rgba(255,212,142,.4);background:rgba(255,212,142,.07)}
+
+.attack-box{
+  margin-top:14px;padding:14px;border-radius:14px;
+  background:rgba(239,106,88,.06);border:1px solid rgba(239,106,88,.25)
+}
+.attack-box h3{font-size:.95rem;color:var(--gold);margin-bottom:10px;font-weight:800}
+.unit-send{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)
+}
+.unit-send:last-of-type{border:none}
+.unit-send input{
+  width:68px;padding:8px;border-radius:10px;border:1px solid var(--border);
+  background:rgba(0,0,0,.35);text-align:center;font-weight:700
+}
+
+.log-box{
+  background:rgba(0,0,0,.3);border-radius:12px;padding:12px;max-height:280px;overflow:auto;
+  font-family:ui-monospace,monospace;font-size:.72rem;line-height:1.6;color:var(--muted);
+  border:1px solid rgba(255,255,255,.05)
+}
+.log-box .win{color:var(--green)}.log-box .lose{color:var(--red)}
+
+/* Action modal */
+.modal{
+  position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;
+  z-index:130;padding:16px;backdrop-filter:blur(5px)
+}
+.modal-box{
+  position:relative;width:min(100%,420px);background:linear-gradient(165deg,#221f2a,#141318);
+  border:1px solid rgba(255,212,142,.35);border-radius:20px;padding:22px;
+  box-shadow:0 28px 80px rgba(0,0,0,.55);animation:popIn .22s var(--ease)
+}
+.modal-box h3{color:var(--gold);margin-bottom:8px;font-family:"El Messiri",sans-serif;font-size:1.28rem;padding-inline-end:40px}
+.modal-x{
+  position:absolute;top:14px;inset-inline-end:14px;
+  width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  font-size:1.25rem;font-weight:900;color:#1a1408;background:var(--grad);line-height:1
+}
+.modal-box .desc{color:var(--muted);font-size:.9rem;margin-bottom:12px;line-height:1.5}
+.modal-cost{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.modal-cost span{
+  background:rgba(0,0,0,.35);border:1px solid var(--border);
+  padding:5px 11px;border-radius:999px;font-size:.8rem;font-weight:800
+}
+.build-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.build-choice{
+  padding:14px 10px;border-radius:14px;border:1px solid rgba(255,255,255,.08);
+  background:rgba(0,0,0,.25);text-align:center;cursor:pointer;transition:.15s
+}
+.build-choice:hover,.build-choice.sel{
+  border-color:rgba(255,212,142,.55);background:rgba(255,212,142,.1);
+  box-shadow:0 0 0 1px rgba(255,212,142,.15)
+}
+.build-choice .ico{font-size:1.6rem}
+.build-choice .nm{font-size:.8rem;font-weight:800;margin-top:6px}
+.modal-actions{display:flex;gap:8px}
+.modal-actions .btn{flex:1;padding:13px}
+
+.toast{
+  position:fixed;bottom:calc(72px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:200;
+  background:rgba(255,252,245,.95);color:#2a2418;border:1px solid rgba(200,170,100,.45);
+  padding:12px 18px;border-radius:14px;font-size:.9rem;font-weight:700;
+  box-shadow:0 10px 28px rgba(0,0,0,.25);animation:up .25s var(--ease);
+  max-width:min(90vw,360px);text-align:center
+}
+
+/* Fix modal button stack */
+.modal-actions{display:flex;gap:8px;flex-wrap:nowrap}
+.modal-actions .btn{flex:1;min-width:0}
+.panel-popup{z-index:120}
+.modal{z-index:140}
+@keyframes up{from{opacity:0;transform:translateX(-50%) translateY(12px)}to{opacity:1;transform:translateX(-50%)}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="screen-login">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="castle">🏰</div>
+      <h1>قلعه</h1>
+      <p>استراتژی قلعه‌سازی — نسخه وب</p>
+    </div>
+    <div class="tabs-auth">
+      <button type="button" class="active" data-auth="login">ورود</button>
+      <button type="button" data-auth="register">ثبت‌نام</button>
+    </div>
+    <form id="auth-form">
+      <div class="field">
+        <label for="username">نام کاربری</label>
+        <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="24" placeholder="مثلاً arya" />
+      </div>
+      <div class="field" id="field-display" style="display:none">
+        <label for="display">نام نمایشی</label>
+        <input id="display" name="display" maxlength="32" placeholder="اختیاری" />
+      </div>
+      <div class="field">
+        <label for="password">رمز عبور</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required minlength="4" placeholder="حداقل ۴ کاراکتر" />
+      </div>
+      <button class="btn-primary" type="submit" id="auth-submit">ورود به بازی</button>
+      <div class="auth-error" id="auth-error"></div>
+    </form>
+    <p class="login-hint">بدون تلگرام — همه چیز داخل مرورگر ذخیره و اجرا می‌شود.<br/>قلعه بساز، ارتش تعلیم بده، ماموریت برو و به بازیکنان دیگر حمله کن.</p>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="screen-game" class="hidden">
+  <div class="topbar-wrap">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div class="brand"><span aria-hidden="true">🏰</span><span>قلعه</span></div>
+      </div>
+      <div class="resources" id="resources"></div>
+      <div class="user-chip">
+        <span id="who"></span>
+        <button type="button" id="btn-logout">خروج</button>
+      </div>
+    </header>
+  </div>
+
+  <div class="game-body">
+    <section class="city-panel">
+      <div class="city-header" aria-hidden="true"><h2 id="city-title">قلعه شما</h2></div>
+      <div class="realm-wrap" id="realm-wrap">
+        <div class="realm-world" id="realm-world">
+          <div class="realm-content" id="realm-content">
+            <div class="realm-fx" id="realm-fx" aria-hidden="true"></div>
+            <div id="zone-labels"></div>
+            <div class="ambient-donkey" id="ambient-donkey" aria-hidden="true" title="الاغ">🐴</div>
+            <div id="plots-layer"></div>
+          </div>
+        </div>
+        <div class="prod-bar" id="prod-bar"></div>
+        <div class="map-legend" id="map-legend"></div>
+        <div class="pan-hint" id="pan-hint">بکش · از دریا تا قلعه</div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="bottom-nav" id="bottom-nav" aria-label="منوی بازی">
+    <button type="button" data-panel="army"><span class="tab-ico" aria-hidden="true">⚔️</span>ارتش</button>
+    <button type="button" data-panel="world"><span class="tab-ico" aria-hidden="true">🌍</span>جهان</button>
+    <button type="button" data-panel="missions"><span class="tab-ico" aria-hidden="true">📜</span>ماموریت</button>
+    <button type="button" data-panel="log"><span class="tab-ico" aria-hidden="true">📋</span>لاگ</button>
+  </nav>
+</div>
+
+<!-- Panel popup (army / world / missions / log) -->
+<div class="panel-popup hidden" id="panel-popup" role="dialog" aria-modal="true">
+  <div class="panel-popup-box">
+    <div class="panel-popup-head">
+      <h3 id="panel-title">⚔️ ارتش</h3>
+      <button type="button" class="btn-close" id="panel-close" aria-label="بستن">×</button>
+    </div>
+    <div class="panel-popup-body">
+      <div class="panel-section" id="tab-army" data-panel="army">
+        <div class="section-title">نیروها</div>
+        <div class="card-list" id="units-list"></div>
+      </div>
+      <div class="panel-section" id="tab-world" data-panel="world">
+        <div class="section-title">بازیکنان</div>
+        <div class="card-list" id="players-list"></div>
+        <div class="attack-box hidden" id="attack-box">
+          <h3 id="attack-target-name">حمله</h3>
+          <div id="attack-units"></div>
+          <button type="button" class="btn danger" id="btn-attack" style="width:100%;margin-top:10px;padding:12px">حمله 🗡️</button>
+        </div>
+      </div>
+      <div class="panel-section" id="tab-missions" data-panel="missions">
+        <div class="section-title">ماموریت‌های فعال</div>
+        <div class="card-list" id="missions-list"></div>
+      </div>
+      <div class="panel-section" id="tab-log" data-panel="log">
+        <div class="section-title">تاریخچه نبرد</div>
+        <div class="log-box" id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal (build / upgrade / train) -->
+<div class="modal hidden" id="modal">
+  <div class="modal-box">
+    <button type="button" class="modal-x" id="modal-x" aria-label="بستن">×</button>
+    <h3 id="modal-title">—</h3>
+    <p class="desc" id="modal-desc"></p>
+    <div id="modal-extra"></div>
+    <div class="modal-cost" id="modal-cost"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="modal-cancel">انصراف</button>
+      <button type="button" class="btn" id="modal-confirm">تایید</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (s, el=document) => el.querySelector(s);
+const $$ = (s, el=document) => [...el.querySelectorAll(s)];
+
+const state = {
+  token: localStorage.getItem('castel_token') || '',
+  data: null,
+  authMode: 'login',
+  selectedPlayer: null,
+  pending: null,
+  selectedBuildType: null,
+  pickCell: null,
+};
+
+const RES_ICO = {gold:'💰', wood:'🪵', food:'🌾', stone:'🪨'};
+const MISSION_FA = {
+  scout:'شناسایی', hunt:'شکار', mine:'استخراج', raid_bandits:'حمله به راهزنان', diplomacy:'دیپلماسی'
+};
+
+function fmt(n){
+  n = Math.floor(Number(n)||0);
+  if(n>=1e6) return (n/1e6).toFixed(1)+'M';
+  if(n>=1e3) return (n/1e3).toFixed(1)+'K';
+  return String(n);
+}
+
+function toast(msg){
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 2800);
+}
+
+function costHtml(cost){
+  return Object.entries(cost||{}).filter(([,v])=>v>0)
+    .map(([k,v])=>`<span>${RES_ICO[k]||k} ${fmt(v)}</span>`).join('');
+}
+
+async function api(path, body, method='POST'){
+  const opts = {
+    method,
+    headers: {'Content-Type':'application/json'},
+  };
+  if(state.token){
+    opts.headers['Authorization'] = 'Bearer ' + state.token;
+    opts.headers['X-Token'] = state.token;
+  }
+  if(body !== undefined && method !== 'GET') opts.body = JSON.stringify(body);
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(()=>({detail:'خطای سرور'}));
+  if(!res.ok){
+    const detail = data.detail;
+    const msg = typeof detail === 'string' ? detail : (Array.isArray(detail) ? detail.map(d=>d.msg).join(', ') : 'خطا');
+    throw new Error(msg);
+  }
+  return data;
+}
+
+/* ---------- Auth UI ---------- */
+$$('.tabs-auth button').forEach(btn=>{
+  btn.onclick = ()=>{
+    $$('.tabs-auth button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    state.authMode = btn.dataset.auth;
+    $('#field-display').style.display = state.authMode==='register' ? 'block' : 'none';
+    $('#auth-submit').textContent = state.authMode==='register' ? 'ساخت حساب و ورود' : 'ورود به بازی';
+    $('#password').autocomplete = state.authMode==='register' ? 'new-password' : 'current-password';
+    $('#auth-error').textContent = '';
+  };
+});
+
+$('#auth-form').onsubmit = async (e)=>{
+  e.preventDefault();
+  const username = $('#username').value.trim();
+  const password = $('#password').value;
+  const display_name = $('#display').value.trim();
+  const err = $('#auth-error');
+  err.textContent = '';
+  const btn = $('#auth-submit');
+  btn.disabled = true;
+  try{
+    const path = state.authMode==='register' ? '/api/register' : '/api/login';
+    const body = {username, password};
+    if(state.authMode==='register' && display_name) body.display_name = display_name;
+    const res = await api(path, body);
+    state.token = res.token;
+    localStorage.setItem('castel_token', state.token);
+    state.data = res.state;
+    enterGame();
+  }catch(ex){
+    err.textContent = ex.message;
+  }finally{
+    btn.disabled = false;
+  }
+};
+
+$('#btn-logout').onclick = ()=>{
+  localStorage.removeItem('castel_token');
+  state.token = '';
+  state.data = null;
+  if(ws){ try{ws.close()}catch(_){}}
+  $('#screen-game').classList.add('hidden');
+  $('#screen-login').classList.remove('hidden');
+};
+
+/* ---------- Game enter ---------- */
+function enterGame(){
+  $('#screen-login').classList.add('hidden');
+  $('#screen-game').classList.remove('hidden');
+  renderAll();
+  // after layout paints, center the kingdom on screen
+  requestAnimationFrame(()=>{
+    initMapPan();
+    layoutWorldSize();
+    centerMapOnKingdom();
+  });
+  connectWS();
+}
+
+/* ---------- Render ---------- */
+function renderAll(){
+  const d = state.data;
+  if(!d?.user) return;
+  const u = d.user;
+  const prev = state._res || {};
+  $('#who').textContent = (u.display_name || u.username) + ' · ' + u.castle_level;
+  $('#city-title').textContent = `${u.display_name||u.username} · سطح ${u.castle_level}`;
+  const keys = [
+    ['gold','💰'],['wood','🪵'],['food','🌾'],['stone','🪨']
+  ];
+  $('#resources').innerHTML = keys.map(([k,ico])=>{
+    const changed = prev[k] != null && prev[k] !== u[k];
+    return `<span class="res${changed?' flash':''}" data-k="${k}">${ico} ${fmt(u[k])}</span>`;
+  }).join('');
+  state._res = {gold:u.gold, wood:u.wood, food:u.food, stone:u.stone};
+  renderCity();
+  renderUnits();
+  renderPlayers();
+  renderMissions();
+  renderLog();
+  renderProd();
+}
+
+function cat(){
+  return state.data?.catalog || {buildings:{}, units:{}, grid_size:5};
+}
+
+function mapInfo(){
+  return cat().map || {plots:[], terrains:{}, grid_size:5};
+}
+
+/*
+ * One continuous world map (map-world.jpg):
+ *  left  = sea / coast
+ *  middle = plains, farms, forest, roads
+ *  right = castle hill + town
+ * Buildings are placed on the castle zone (right side).
+ */
+const MAP_ASPECT = 16 / 9;
+const MAP_ZOOM = 3.2; // world larger than viewport → pan range
+
+/* castle area on the continuous art (percent of full map) */
+const CASTLE_ZONE = {
+  left: 72,   // % from left of world image
+  top: 6,
+  width: 26,  // % of world width
+  height: 42, // % of world height
+};
+
+function toWorldPct(localPct, axis){
+  // map 0–100 kingdom plot → continuous map %
+  const z = CASTLE_ZONE;
+  if(axis === 'y') return z.top + (Number(localPct) || 0) / 100 * z.height;
+  return z.left + (Number(localPct) || 0) / 100 * z.width;
+}
+
+/* ---------- Map pan (swipe / drag) on single world ---------- */
+const mapPan = {
+  x: 0, y: 0,
+  startX: 0, startY: 0,
+  originX: 0, originY: 0,
+  dragging: false,
+  moved: false,
+  ready: false,
+  worldW: 0,
+  worldH: 0,
+};
+
+function layoutWorldSize(){
+  const wrap = $('#realm-wrap');
+  const world = $('#realm-world');
+  if(!wrap || !world) return {vw:0,vh:0,ww:0,wh:0};
+  const vw = wrap.clientWidth;
+  const vh = wrap.clientHeight;
+  // keep map aspect; make world ~MAP_ZOOM × viewport so zoom stays detailed
+  let ww = vw * MAP_ZOOM;
+  let wh = ww / MAP_ASPECT;
+  if(wh < vh * 1.35){
+    wh = vh * 1.35;
+    ww = wh * MAP_ASPECT;
+  }
+  // ensure pan room on both axes
+  ww = Math.max(ww, vw * 2.4);
+  wh = Math.max(wh, vh * 1.5);
+  world.style.width = ww + 'px';
+  world.style.height = wh + 'px';
+  mapPan.worldW = ww;
+  mapPan.worldH = wh;
+  return {vw, vh, ww, wh};
+}
+
+function mapBounds(){
+  const wrap = $('#realm-wrap');
+  if(!wrap) return {minX:0,maxX:0,minY:0,maxY:0,vw:0,vh:0};
+  const {vw, vh, ww, wh} = layoutWorldSize();
+  return {
+    minX: Math.min(0, vw - ww),
+    maxX: 0,
+    minY: Math.min(0, vh - wh),
+    maxY: 0,
+    vw, vh, ww, wh,
+  };
+}
+
+function clampPan(x, y){
+  const b = mapBounds();
+  return {
+    x: Math.min(b.maxX, Math.max(b.minX, x)),
+    y: Math.min(b.maxY, Math.max(b.minY, y)),
+  };
+}
+
+function applyMapPan(){
+  const world = $('#realm-world');
+  if(!world) return;
+  world.style.transform = `translate3d(${mapPan.x}px, ${mapPan.y}px, 0)`;
+}
+
+function centerMapOnKingdom(){
+  const b = mapBounds();
+  // focus on castle zone (right side of continuous map)
+  const focusX = (CASTLE_ZONE.left + CASTLE_ZONE.width * 0.45) / 100 * b.ww;
+  const focusY = (CASTLE_ZONE.top + CASTLE_ZONE.height * 0.45) / 100 * b.wh;
+  mapPan.x = b.vw / 2 - focusX;
+  mapPan.y = b.vh / 2 - focusY;
+  const c = clampPan(mapPan.x, mapPan.y);
+  mapPan.x = c.x; mapPan.y = c.y;
+  applyMapPan();
+}
+
+function ensureMapTiles(){
+  // no tiles — single continuous background on #realm-world
+}
+
+function initMapPan(){
+  const wrap = $('#realm-wrap');
+  if(!wrap || wrap.dataset.panReady) return;
+  wrap.dataset.panReady = '1';
+
+  const onDown = (clientX, clientY)=>{
+    mapPan.dragging = true;
+    mapPan.moved = false;
+    mapPan.startX = clientX;
+    mapPan.startY = clientY;
+    mapPan.originX = mapPan.x;
+    mapPan.originY = mapPan.y;
+    wrap.classList.add('is-dragging');
+  };
+  const onMove = (clientX, clientY)=>{
+    if(!mapPan.dragging) return;
+    const dx = clientX - mapPan.startX;
+    const dy = clientY - mapPan.startY;
+    if(Math.abs(dx) + Math.abs(dy) > 6) mapPan.moved = true;
+    const c = clampPan(mapPan.originX + dx, mapPan.originY + dy);
+    mapPan.x = c.x; mapPan.y = c.y;
+    applyMapPan();
+  };
+  const onUp = ()=>{
+    if(!mapPan.dragging) return;
+    mapPan.dragging = false;
+    wrap.classList.remove('is-dragging');
+    if(mapPan.moved){
+      wrap.dataset.blockClick = '1';
+      setTimeout(()=>{ delete wrap.dataset.blockClick; }, 40);
+    }
+  };
+
+  wrap.addEventListener('pointerdown', (e)=>{
+    if(e.button != null && e.button !== 0) return;
+    if(e.target.closest('.prod-bar, .pan-hint, .map-legend')) return;
+    try{ wrap.setPointerCapture(e.pointerId); }catch(_){}
+    onDown(e.clientX, e.clientY);
+  });
+  wrap.addEventListener('pointermove', (e)=> onMove(e.clientX, e.clientY));
+  wrap.addEventListener('pointerup', onUp);
+  wrap.addEventListener('pointercancel', onUp);
+
+  wrap.addEventListener('wheel', (e)=>{
+    e.preventDefault();
+    const c = clampPan(mapPan.x - e.deltaX - e.deltaY * 0.35, mapPan.y - e.deltaY);
+    mapPan.x = c.x; mapPan.y = c.y;
+    applyMapPan();
+  }, {passive:false});
+
+  window.addEventListener('resize', ()=>{
+    layoutWorldSize();
+    const c = clampPan(mapPan.x, mapPan.y);
+    mapPan.x = c.x; mapPan.y = c.y;
+    applyMapPan();
+  });
+
+  mapPan.ready = true;
+  layoutWorldSize();
+  centerMapOnKingdom();
+}
+
+function ensureRealmFx(){
+  const fx = $('#realm-fx');
+  if(!fx || fx.dataset.ready) return;
+  fx.dataset.ready = '1';
+  for(let i=0;i<18;i++){
+    const el = document.createElement('div');
+    el.className = i%3===0 ? 'leaf' : (i%3===1 ? 'ember' : 'mist');
+    el.style.left = (5 + Math.random()*90) + '%';
+    el.style.top = (5 + Math.random()*90) + '%';
+    el.style.animationDuration = (5 + Math.random()*7) + 's';
+    el.style.animationDelay = (Math.random()*6) + 's';
+    fx.appendChild(el);
+  }
+}
+
+function renderZoneLabels(){
+  const host = $('#zone-labels');
+  if(!host) return;
+  // soft labels on continuous map regions
+  const labels = [
+    {t:'🌊 دریا', x: 6, y: 40},
+    {t:'🌾 مزارع', x: 28, y: 42},
+    {t:'🌲 جنگل', x: 48, y: 48},
+    {t:'🌿 دشت', x: 62, y: 55},
+    {t:'🏰 قلعه', x: 84, y: 22},
+    {t:'🏘️ شهرک', x: 82, y: 72},
+  ];
+  host.innerHTML = labels.map(l=>
+    `<div class="zone-label" style="left:${l.x}%;top:${l.y}%">${l.t}</div>`
+  ).join('');
+}
+
+function renderLegend(){
+  const el = $('#map-legend');
+  if(el) el.innerHTML = '';
+}
+
+/* natural map icons (terrain-friendly, not dark cards) */
+const BUILD_ICON = {
+  castle: '🏰',
+  gold_mine: '⛏️',
+  lumber_camp: '🪵',
+  farm: '🌾',
+  quarry: '🪨',
+  barracks: '⛺',
+};
+const TERRAIN_HINT = {
+  farm: '🌾',
+  forest: '🌲',
+  mountain: '⛰️',
+  mine: '⛏️',
+  citadel: '🏰',
+  drill: '⛺',
+};
+
+function renderCity(){
+  initMapPan();
+  ensureRealmFx();
+  renderZoneLabels();
+  renderLegend();
+  const layer = $('#plots-layer');
+  if(!layer) return;
+  const plots = mapInfo().plots || [];
+  const built = new Map((state.data.buildings||[]).map(b=>[`${b.x},${b.y}`, b]));
+  const bi = cat().buildings;
+  layer.innerHTML = '';
+  plots.forEach(plot=>{
+    const b = built.get(`${plot.x},${plot.y}`);
+    const el = document.createElement('button');
+    el.type = 'button';
+    let cls = `plot terrain-${plot.terrain}`;
+    if(b){
+      cls += ` filled btype-${b.type}`;
+      if(b.type === 'castle') cls += ' castle';
+    } else {
+      cls += ' empty';
+      const allowed = (plot.allowed||[]).filter(a=>a!=='castle');
+      if(!allowed.length) cls += ' locked';
+      else cls += ' can-build';
+    }
+    el.className = cls;
+    // place on castle zone of the continuous map
+    el.style.left = toWorldPct(plot.left, 'x').toFixed(3) + '%';
+    el.style.top = toWorldPct(plot.top, 'y').toFixed(3) + '%';
+    const depth = 0.92 + (Number(plot.top) / 100) * 0.16;
+    el.style.setProperty('--d', depth.toFixed(3));
+    const infoName = b
+      ? (bi[b.type]?.name || b.type)
+      : (plot.allowed||[]).filter(a=>a!=='castle').map(a=>bi[a]?.name).filter(Boolean).join(' / ') || plot.terrain_name;
+    el.title = infoName;
+    el.setAttribute('aria-label', infoName);
+
+    const act = (fn)=> (e)=>{
+      if($('#realm-wrap')?.dataset.blockClick) { e.preventDefault(); return; }
+      fn();
+    };
+
+    if(b){
+      const info = bi[b.type] || {name:b.type, icon:'🏠', prod:{}};
+      const icon = BUILD_ICON[b.type] || info.icon || '🏠';
+      const smoke = (b.type==='gold_mine' || b.type==='barracks' || b.type==='castle')
+        ? '<span class="plot-smoke"></span>' : '';
+      el.innerHTML = `
+        <div class="plot-pin">
+          <div class="plot-glow"></div>
+          <div class="plot-icon" aria-hidden="true">${icon}${smoke}
+            <span class="plot-badge">${b.level}</span>
+          </div>
+        </div>`;
+      el.onclick = act(()=> openUpgrade(b));
+    } else {
+      const allowed = plot.allowed || [];
+      const hint = TERRAIN_HINT[plot.terrain] || plot.terrain_icon || '＋';
+      el.innerHTML = `
+        <div class="plot-pin">
+          <div class="plot-glow"></div>
+          <div class="plot-icon empty-site" aria-hidden="true">
+            <span class="site-hint">${hint}</span>
+            <span class="site-plus">＋</span>
+          </div>
+        </div>`;
+      if(allowed.length) el.onclick = act(()=> openBuild(plot));
+      else el.onclick = act(()=> toast(plot.blurb || 'اینجا قابل ساخت نیست'));
+    }
+    layer.appendChild(el);
+  });
+}
+
+function renderProd(){
+  const bi = cat().buildings;
+  let g=0,w=0,f=0,s=0;
+  (state.data.buildings||[]).forEach(b=>{
+    const p = bi[b.type]?.prod||{};
+    g += (p.gold||0)*b.level;
+    w += (p.wood||0)*b.level;
+    f += (p.food||0)*b.level;
+    s += (p.stone||0)*b.level;
+  });
+  $('#prod-bar').innerHTML = `
+    <span>تولید ساعتی</span>
+    <span>💰 +${g}</span><span>🪵 +${w}</span><span>🌾 +${f}</span><span>🪨 +${s}</span>
+  `;
+}
+
+function renderUnits(){
+  const list = $('#units-list');
+  const have = new Map((state.data.units||[]).map(u=>[u.type,u.count]));
+  const ui = cat().units;
+  list.innerHTML = '';
+  Object.entries(ui).forEach(([type, info])=>{
+    const count = have.get(type)||0;
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+      <div class="meta">
+        <div class="icon">${info.icon}</div>
+        <div>
+          <h4>${info.name}</h4>
+          <p>⚔️${info.atk} 🛡️${info.def} · تعداد: <b>${count}</b></p>
+          <p>${costHtml(info.cost)}</p>
+        </div>
+      </div>
+      <button class="btn sm" data-train="${type}">تعلیم</button>
+    `;
+    card.querySelector('button').onclick = ()=> openTrain(type);
+    list.appendChild(card);
+  });
+}
+
+function renderPlayers(){
+  const list = $('#players-list');
+  const players = state.data.players||[];
+  list.innerHTML = '';
+  if(!players.length){
+    list.innerHTML = `<div class="item-card"><p style="color:var(--muted)">بازیکن دیگری نیست. یک حساب دیگر در تب ناشناس بساز و حمله کن.</p></div>`;
+    return;
+  }
+  players.forEach(p=>{
+    const card = document.createElement('div');
+    card.className = 'item-card player-row' + (state.selectedPlayer===p.id?' selected':'');
+    card.innerHTML = `
+      <div class="meta">
+        <div class="icon">🏰</div>
+        <div>
+          <h4>${p.display_name||p.username}</h4>
+          <p>سطح ${p.castle_level} · 💰${fmt(p.gold)} · نقشه (${p.map_x},${p.map_y})</p>
+        </div>
+      </div>
+      <button class="btn sm danger">انتخاب</button>
+    `;
+    card.onclick = ()=>{
+      state.selectedPlayer = p.id;
+      renderPlayers();
+      showAttackBox(p);
+    };
+    list.appendChild(card);
+  });
+}
+
+function showAttackBox(p){
+  const box = $('#attack-box');
+  box.classList.remove('hidden');
+  $('#attack-target-name').textContent = `حمله به ${p.display_name||p.username}`;
+  const wrap = $('#attack-units');
+  const have = new Map((state.data.units||[]).map(u=>[u.type,u.count]));
+  const ui = cat().units;
+  wrap.innerHTML = '';
+  let any=false;
+  Object.entries(ui).forEach(([type, info])=>{
+    const count = have.get(type)||0;
+    if(!count) return;
+    any=true;
+    const row = document.createElement('div');
+    row.className = 'unit-send';
+    row.innerHTML = `
+      <span>${info.icon} ${info.name} (max ${count})</span>
+      <input type="number" min="0" max="${count}" value="0" data-utype="${type}" />
+    `;
+    wrap.appendChild(row);
+  });
+  if(!any) wrap.innerHTML = `<p style="color:var(--muted);font-size:.85rem">نیرویی برای اعزام نداری. اول تعلیم بده.</p>`;
+}
+
+$('#btn-attack').onclick = async ()=>{
+  if(!state.selectedPlayer) return toast('بازیکن را انتخاب کن');
+  const units = {};
+  $$('#attack-units input').forEach(inp=>{
+    const v = parseInt(inp.value,10)||0;
+    if(v>0) units[inp.dataset.utype]=v;
+  });
+  if(!Object.keys(units).length) return toast('حداقل یک واحد بفرست');
+  try{
+    const res = await api('/api/attack', {target_id: state.selectedPlayer, units});
+    if(res.state) state.data = res.state;
+    toast(res.winner==='attacker' ? 'پیروزی! 🎉' : 'شکست ⚔️');
+    prependLog(res.log, res.winner==='attacker'?'win':'lose');
+    renderAll();
+  }catch(e){ toast(e.message); }
+};
+
+function renderMissions(){
+  const list = $('#missions-list');
+  const ms = (state.data.missions||[]).filter(m=>m.status==='available');
+  list.innerHTML = '';
+  if(!ms.length){
+    list.innerHTML = `<div class="item-card"><p style="color:var(--muted)">ماموریتی نیست</p></div>`;
+    return;
+  }
+  ms.forEach(m=>{
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+      <div class="meta">
+        <div class="icon">📜</div>
+        <div>
+          <h4>${MISSION_FA[m.mission_type]||m.mission_type}</h4>
+          <p>پاداش: 💰${m.reward_gold} 🪵${m.reward_wood} 🌾${m.reward_food} 🪨${m.reward_stone}</p>
+        </div>
+      </div>
+      <button class="btn sm">انجام</button>
+    `;
+    card.querySelector('button').onclick = async ()=>{
+      try{
+        const res = await api('/api/mission', {mission_id: m.id});
+        if(res.state) state.data = res.state;
+        toast('ماموریت انجام شد!');
+        renderAll();
+      }catch(e){ toast(e.message); }
+    };
+    list.appendChild(card);
+  });
+}
+
+function renderLog(){
+  const box = $('#log');
+  const battles = state.data.battles||[];
+  if(!battles.length){
+    box.innerHTML = '<div>هنوز نبردی ثبت نشده</div>';
+    return;
+  }
+  const me = state.data.user.id;
+  box.innerHTML = battles.map(b=>{
+    const win = b.result==='attacker'
+      ? (b.attacker_id===me?'win':'lose')
+      : (b.defender_id===me?'win':'lose');
+    return `<div class="${win}">[${new Date(b.created_at*1000).toLocaleTimeString('fa-IR')}] ${b.log}</div>`;
+  }).join('');
+}
+
+function prependLog(text, cls){
+  const box = $('#log');
+  const div = document.createElement('div');
+  div.className = cls||'';
+  div.textContent = `[${new Date().toLocaleTimeString('fa-IR')}] ${text}`;
+  box.prepend(div);
+}
+
+/* ---------- Bottom nav → popup panels ---------- */
+const PANEL_TITLES = {
+  army: '⚔️ ارتش',
+  world: '🌍 جهان',
+  missions: '📜 ماموریت',
+  log: '📋 لاگ',
+};
+
+function openPanel(name){
+  const popup = $('#panel-popup');
+  if(!popup) return;
+  $$('.panel-section').forEach(p=>p.classList.remove('active'));
+  const section = $(`.panel-section[data-panel="${name}"]`) || $('#tab-'+name);
+  if(section) section.classList.add('active');
+  $('#panel-title').textContent = PANEL_TITLES[name] || name;
+  $$('#bottom-nav button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.panel === name);
+  });
+  popup.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closePanel(){
+  const popup = $('#panel-popup');
+  if(popup) popup.classList.add('hidden');
+  $$('#bottom-nav button').forEach(b=>b.classList.remove('active'));
+  document.body.style.overflow = '';
+}
+
+$$('#bottom-nav button').forEach(btn=>{
+  btn.onclick = ()=> openPanel(btn.dataset.panel);
+});
+
+$('#panel-close')?.addEventListener('click', closePanel);
+$('#panel-popup')?.addEventListener('click', (e)=>{
+  if(e.target === $('#panel-popup')) closePanel();
+});
+document.addEventListener('keydown', (e)=>{
+  if(e.key === 'Escape' && !$('#panel-popup')?.classList.contains('hidden')) closePanel();
+});
+
+/* ---------- Modal actions ---------- */
+function openModal({title, desc, cost, extraHtml, onConfirm}){
+  $('#modal-title').textContent = title;
+  $('#modal-desc').textContent = desc||'';
+  $('#modal-cost').innerHTML = costHtml(cost||{});
+  $('#modal-extra').innerHTML = extraHtml||'';
+  state.pending = onConfirm;
+  $('#modal').classList.remove('hidden');
+}
+const closeActionModal = ()=>{ $('#modal').classList.add('hidden'); state.pending=null; };
+$('#modal-cancel').onclick = closeActionModal;
+$('#modal-x')?.addEventListener('click', closeActionModal);
+$('#modal')?.addEventListener('click', (e)=>{ if(e.target === $('#modal')) closeActionModal(); });
+$('#modal-confirm').onclick = async ()=>{
+  if(!state.pending) return;
+  const btn = $('#modal-confirm');
+  btn.disabled = true;
+  try{
+    await state.pending();
+    $('#modal').classList.add('hidden');
+    state.pending = null;
+  }catch(e){ toast(e.message); }
+  finally{ btn.disabled = false; }
+};
+
+function openBuild(plot){
+  const x = plot.x, y = plot.y;
+  state.pickCell = {x,y};
+  state.selectedBuildType = null;
+  const bi = cat().buildings;
+  // every allowed type on this plot is buildable (including castle)
+  const allowed = (plot.allowed||[]).filter(t=>bi[t]);
+  if(!allowed.length){
+    toast('اینجا قابل ساخت نیست');
+    return;
+  }
+  const choices = allowed.map(type=>{
+    const info = bi[type];
+    const icon = BUILD_ICON[type] || info.icon;
+    return `<div class="build-choice" data-type="${type}">
+      <div class="ico">${icon}</div>
+      <div class="nm">${info.name}</div>
+      <div class="cost-mini">${costHtml(info.cost||{})}</div>
+    </div>`;
+  }).join('');
+  openModal({
+    title: `ساخت · ${plot.terrain_name||'زمین'}`,
+    desc: plot.blurb || 'با خرج منابع اینجا ساختمان بساز',
+    cost: bi[allowed[0]]?.cost || {},
+    extraHtml: `<div class="terrain-chip">${plot.terrain_icon||''} ${plot.terrain_name||'—'}</div>
+      <div class="build-choices">${choices}</div>`,
+    onConfirm: async ()=>{
+      if(!state.selectedBuildType) throw new Error('ساختمان را انتخاب کن');
+      const res = await api('/api/build', {btype: state.selectedBuildType, x, y});
+      if(res.state) state.data = res.state;
+      const nm = bi[state.selectedBuildType]?.name || 'ساختمان';
+      toast(nm + ' ساخته شد!');
+      renderAll();
+    }
+  });
+  // usually one type per terrain — auto-select
+  if(allowed.length>=1){
+    state.selectedBuildType = allowed[0];
+    const first = document.querySelector('.build-choice');
+    if(first) first.classList.add('sel');
+    $('#modal-cost').innerHTML = costHtml(bi[allowed[0]].cost||{});
+    $('#modal-desc').textContent = `${bi[allowed[0]].name} — ${plot.blurb||''}`;
+  }
+  $$('.build-choice').forEach(el=>{
+    el.onclick = ()=>{
+      $$('.build-choice').forEach(c=>c.classList.remove('sel'));
+      el.classList.add('sel');
+      state.selectedBuildType = el.dataset.type;
+      const cost = bi[state.selectedBuildType]?.cost||{};
+      $('#modal-cost').innerHTML = costHtml(cost);
+      $('#modal-desc').textContent = (bi[state.selectedBuildType]?.name||'') + ' — ' + (plot.blurb||'');
+    };
+  });
+}
+
+function openUpgrade(b){
+  const bi = cat().buildings;
+  const info = bi[b.type]||{name:b.type};
+  const nxt = b.level+1;
+  // approximate cost client-side for display; server is source of truth
+  let cost = {};
+  if(b.type==='castle'){
+    const table = {2:{gold:500,wood:400,food:300,stone:300},3:{gold:1500,wood:1200,food:800,stone:800},4:{gold:4000,wood:3000,food:2000,stone:2000},5:{gold:10000,wood:8000,food:5000,stone:5000}};
+    cost = table[nxt]||{};
+  } else {
+    const base = info.cost||{};
+    Object.entries(base).forEach(([k,v])=> cost[k]=v*nxt);
+  }
+  const icon = BUILD_ICON[b.type] || info.icon || '';
+  const prod = Object.entries(info.prod||{}).map(([k,v])=>`${RES_ICO[k]}+${v*b.level}/س`).join(' ');
+  openModal({
+    title: `${icon} ${info.name||b.type}`,
+    desc: `انتخاب‌شده · سطح ${b.level}` + (prod ? ` · تولید: ${prod}` : '') + ` → ارتقا به ${nxt}`,
+    cost,
+    onConfirm: async ()=>{
+      const res = await api('/api/upgrade', {bid: b.id});
+      if(res.state) state.data = res.state;
+      toast(`ارتقا به سطح ${res.level}`);
+      renderAll();
+    }
+  });
+}
+
+function openTrain(type){
+  const info = cat().units[type];
+  openModal({
+    title: `تعلیم ${info.name}`,
+    desc: 'یک واحد تعلیم داده می‌شود. برای تعداد بیشتر دوباره بزن.',
+    cost: info.cost,
+    onConfirm: async ()=>{
+      const res = await api('/api/train', {utype: type, count: 1});
+      if(res.state) state.data = res.state;
+      toast(`${info.name} تعلیم شد`);
+      renderAll();
+    }
+  });
+}
+
+/* ---------- WebSocket ---------- */
+let ws;
+function connectWS(){
+  if(!state.token) return;
+  const proto = location.protocol==='https:'?'wss':'ws';
+  try{ if(ws) ws.close(); }catch(_){}
+  ws = new WebSocket(`${proto}://${location.host}/ws?token=${encodeURIComponent(state.token)}`);
+  ws.onmessage = (e)=>{
+    try{
+      const msg = JSON.parse(e.data);
+      if(msg.type==='state' && msg.payload){
+        state.data = msg.payload;
+        renderAll();
+      }
+    }catch(_){}
+  };
+  ws.onclose = ()=> setTimeout(connectWS, 4000);
+  // keep alive + soft resources
+  setInterval(()=>{ if(ws && ws.readyState===1) ws.send('refresh'); }, 30000);
+}
+
+/* ---------- Boot ---------- */
+(async function boot(){
+  if(!state.token) return;
+  try{
+    state.data = await api('/api/state', undefined, 'GET');
+    enterGame();
+  }catch(_){
+    localStorage.removeItem('castel_token');
+    state.token = '';
+  }
+})();
+</script>
+</body>
+</html>
