@@ -29,17 +29,24 @@ button{cursor:pointer;border:none;background:none}
 
 /* ===== Login ===== */
 #screen-login{
-  min-height:100%;height:100%;overflow:auto;
-  display:flex;align-items:center;justify-content:center;
+  min-height:100%;height:100%;overflow:hidden;
+  position:relative;
+}
+#login-bg{
+  position:absolute;inset:0;z-index:0;overflow:hidden;
   background:
-    radial-gradient(ellipse 60% 50% at 50% -10%, rgba(255,212,142,.16), transparent 55%),
-    radial-gradient(ellipse 40% 40% at 100% 100%, rgba(58,174,240,.1), transparent 50%),
-    radial-gradient(ellipse 30% 30% at 0% 80%, rgba(93,207,110,.06), transparent 45%),
-    var(--bg);
-  padding:24px
+    radial-gradient(ellipse 60% 50% at 50% -10%, rgba(255,212,142,.14), transparent 55%),
+    radial-gradient(ellipse 40% 40% at 100% 100%, rgba(58,174,240,.10), transparent 50%),
+    radial-gradient(ellipse 30% 30% at 0% 80%, rgba(93,207,110,.05), transparent 45%),
+    var(--bg)
+}
+#login-bg canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:.85}
+#login-scroll{
+  position:relative;z-index:1;height:100%;overflow:auto;
+  display:flex;align-items:center;justify-content:center;padding:24px;
 }
 .login-card{
-  width:min(100%,400px);background:rgba(22,20,28,.88);
+  width:min(100%,400px);background:rgba(16,14,24,.86);
   border:1px solid var(--border);border-radius:24px;padding:34px 28px;
   box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
   backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)
@@ -117,6 +124,11 @@ button{cursor:pointer;border:none;background:none}
   color:#1a1408;font-size:.62rem;font-weight:800;padding:5px 9px;border-radius:9px;
   background:var(--grad);border:none;white-space:nowrap
 }
+.user-chip #btn-sound{
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,212,142,.25);font-size:.8rem;
+  color:var(--gold);min-width:34px;padding:4px 7px
+}
+.user-chip #btn-sound.muted{opacity:.45}
 
 /* ==== 3D viewport ==== */
 .view3d{
@@ -130,6 +142,28 @@ button{cursor:pointer;border:none;background:none}
   position:absolute;inset:0;pointer-events:none;z-index:2;
   box-shadow:inset 0 0 90px rgba(0,0,0,.35);
   background:radial-gradient(ellipse 70% 70% at 50% 45%, transparent 55%, rgba(0,0,0,.28) 100%)
+}
+
+/* daily + tutorial banners under HUD */
+.daily-banner,.tut-banner{
+  position:absolute;top:calc(56px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
+  z-index:45;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
+  background:var(--glass);border:1px solid rgba(255,212,142,.35);border-radius:14px;
+  padding:8px 12px;max-width:min(92vw,480px);
+  box-shadow:0 8px 30px rgba(0,0,0,.4);backdrop-filter:blur(12px);
+  animation:popIn .25s var(--ease);font-size:.78rem;font-weight:700
+}
+.daily-banner.hidden,.tut-banner.hidden{display:none}
+.daily-banner span,.tut-banner span{line-height:1.5}
+.daily-claim{
+  background:var(--grad);color:#1a1408;padding:7px 12px;border-radius:10px;
+  font-weight:800;font-size:.72rem;white-space:nowrap
+}
+.daily-claim:disabled{opacity:.5;cursor:not-allowed}
+.daily-x{
+  position:absolute;top:-8px;inset-inline-end:-8px;width:24px;height:24px;border-radius:50%;
+  background:#2a2434;border:1px solid var(--border);color:var(--gold);
+  font-size:.8rem;font-weight:900;display:grid;place-items:center
 }
 
 /* hint / help */
@@ -357,9 +391,32 @@ button{cursor:pointer;border:none;background:none}
 .build-choice .ico{font-size:1.6rem}
 .build-choice .nm{font-size:.8rem;font-weight:800;margin-top:6px}
 .build-choice .cost-mini{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:6px;font-size:.65rem}
+.build-choice .build-time{font-size:.62rem;color:var(--gold);margin-top:4px;font-weight:800}
 .build-choice .cost-mini span{padding:2px 5px;font-size:.62rem;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:999px}
 .modal-actions{display:flex;gap:8px}
 .modal-actions .btn{flex:1;padding:13px}
+
+/* training progress */
+.train-progress{
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  background:rgba(255,212,142,.08);border:1px solid rgba(255,212,142,.18);
+  border-radius:9px;padding:5px 8px;margin-top:6px;font-size:.72rem
+}
+.train-progress .btn{padding:4px 8px;font-size:.65rem}
+
+/* market trade rows */
+.trade-list{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
+.trade-row{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.07);
+  border-radius:11px;padding:8px 10px;font-size:.78rem;font-weight:700;flex-wrap:wrap
+}
+.trade-row .trade-rate{color:var(--gold);font-size:.7rem;margin-inline-start:auto}
+.trade-row input{
+  width:64px;padding:6px 8px;border-radius:9px;border:1px solid var(--border);
+  background:rgba(0,0,0,.35);text-align:center;font-weight:700;font-size:.78rem
+}
+.trade-row input:focus{outline:none;border-color:rgba(255,212,142,.6)}
 
 .toast{
   position:fixed;bottom:calc(88px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:200;
@@ -388,6 +445,8 @@ button{cursor:pointer;border:none;background:none}
 
 <!-- LOGIN -->
 <section id="screen-login">
+  <div id="login-bg"><canvas id="gl-login" aria-hidden="true"></canvas></div>
+  <div id="login-scroll">
   <div class="login-card">
     <div class="login-logo">
       <div class="castle">🏰</div>
@@ -416,6 +475,7 @@ button{cursor:pointer;border:none;background:none}
     </form>
     <p class="login-hint">بدون تلگرام — همه چیز داخل مرورگر ذخیره و اجرا می‌شود.<br/>قلعه بساز، ارتش تعلیم بده، ماموریت برو و به بازیکنان دیگر حمله کن.</p>
   </div>
+  </div>
 </section>
 
 <!-- GAME -->
@@ -431,11 +491,26 @@ button{cursor:pointer;border:none;background:none}
     <div class="hud-chip resources" id="resources"></div>
     <div class="hud-chip user-chip">
       <span id="who"></span>
+      <button type="button" id="btn-sound" title="صدا">🔊</button>
       <button type="button" id="btn-logout">خروج</button>
     </div>
   </div>
 
   <div class="floating-hint" id="float-hint"></div>
+
+  <!-- daily reward banner -->
+  <div class="daily-banner hidden" id="daily-banner">
+    <button type="button" class="daily-x" id="daily-x" aria-label="بستن">×</button>
+    <span id="daily-text"></span>
+    <button type="button" class="daily-claim" id="daily-claim">گرفتن پاداش 🎁</button>
+  </div>
+
+  <!-- tutorial banner -->
+  <div class="tut-banner hidden" id="tut-banner">
+    <button type="button" class="daily-x" id="tut-x" aria-label="بستن">×</button>
+    <span id="tut-text"></span>
+    <button type="button" class="daily-claim" id="tut-claim">دریافت پاداش ✅</button>
+  </div>
 
   <div class="prod-pill" id="prod-pill"></div>
 
@@ -554,6 +629,220 @@ const state = {
   building: false,      // busy with server call
 };
 
+/* ---------- sound: tiny WebAudio synth (no external files) ---------- */
+const Snd = {
+  ctx:null, muted:false, enabled:true,
+  init(){
+    if(!this.enabled) return;
+    try{
+      if(!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if(this.ctx.state === 'suspended') this.ctx.resume();
+    }catch(_){ this.enabled = false; }
+  },
+  tone(freq, dur, type='sine', vol=0.12, slideTo=null){
+    if(!this.enabled || this.muted) return;
+    this.init();
+    if(!this.ctx) return;
+    try{
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t);
+      if(slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t+dur);
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+      osc.connect(gain).connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t+dur+0.02);
+    }catch(_){}
+  },
+  click(){ this.tone(620, 0.07, 'triangle', 0.09); },
+  select(){ this.tone(440, 0.1, 'sine', 0.1, 560); },
+  build(){ this.tone(220, 0.18, 'square', 0.08, 90); setTimeout(()=>this.tone(330, 0.16, 'square', 0.08, 140), 120); },
+  upgrade(){ this.tone(330, 0.14, 'triangle', 0.1, 660); setTimeout(()=>this.tone(550, 0.2, 'triangle', 0.09, 880), 90); },
+  train(){ this.tone(500, 0.12, 'sine', 0.09, 700); },
+  error(){ this.tone(180, 0.16, 'sawtooth', 0.08, 110); },
+  battle(){ this.tone(120, 0.4, 'sawtooth', 0.1, 60); setTimeout(()=>this.tone(180, 0.3, 'square', 0.08, 90), 160); },
+};
+// first interaction enables audio (mobile requirement)
+['pointerdown','keydown','touchstart'].forEach(ev=>
+  document.addEventListener(ev, ()=> Snd.init(), {once:true, passive:true})
+);
+
+/* ---------- particle fx: dust puffs + grain ---------- */
+const fx = { particles: [] };
+function spawnDust(x, y, color=0xc9b458){
+  if(!gl.scene) return;
+  // cap particle count to protect weak devices
+  while(fx.particles.length > 70){
+    const old = fx.particles.shift();
+    gl.scene.remove(old);
+  }
+  const cx = x*CELL - WORLD_HALF;
+  const cz = y*CELL - WORLD_HALF;
+  const mat = new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.85});
+  for(let i=0;i<14;i++){
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.1+Math.random()*0.14, 0.1+Math.random()*0.14, 0.1+Math.random()*0.14), mat);
+    p.position.set(cx+(Math.random()-0.5)*1.2, 0.5+Math.random()*0.4, cz+(Math.random()-0.5)*1.2);
+    p.userData.vx = (Math.random()-0.5)*0.9;
+    p.userData.vy = 1.4 + Math.random()*1.8;
+    p.userData.vz = (Math.random()-0.5)*0.9;
+    p.userData.life = 0;
+    p.userData.maxLife = 0.7 + Math.random()*0.5;
+    gl.scene.add(p);
+    fx.particles.push(p);
+  }
+}
+
+function updateFx(dt){
+  for(let i=fx.particles.length-1; i>=0; i--){
+    const p = fx.particles[i];
+    p.userData.life += dt;
+    if(p.userData.life >= p.userData.max){
+      gl.scene.remove(p);
+      fx.particles.splice(i,1);
+      continue;
+    }
+    p.position.x += p.userData.vx*dt;
+    p.position.y += p.userData.vy*dt;
+    p.position.z += p.userData.vz*dt;
+    p.userData.vy -= 2.2*dt;
+    const fade = 1 - p.userData.life/p.userData.max;
+    p.material.opacity = 0.85 * fade;
+    p.scale.setScalar(1 - fade*0.5);
+  }
+}
+
+/* ---------- login background 3D scene (light, decorative) ---------- */
+const loginGL = {renderer:null, scene:null, camera:null, raf:0, started:false};
+function startLoginScene(){
+  if(loginGL.started) return;
+  loginGL.started = true;
+  const wrap = $('#screen-login');
+  const canvas = $('#gl-login');
+  if(!wrap || !canvas) return;
+  const start = ()=>{
+    if(typeof THREE === 'undefined' || loginGL.renderer) return;
+    try{
+      loginGL.scene = new THREE.Scene();
+      loginGL.scene.background = new THREE.Color(0x121018);
+      loginGL.scene.fog = new THREE.Fog(0x121018, 20, 46);
+      loginGL.camera = new THREE.PerspectiveCamera(45, wrap.clientWidth/wrap.clientHeight, 0.1, 80);
+      loginGL.camera.position.set(5, 3.4, 7.5);
+      loginGL.camera.lookAt(0, 0.6, 0);
+      loginGL.renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+      loginGL.renderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
+      loginGL.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.6));
+      loginGL.renderer.shadowMap.enabled = false;
+      // lights
+      const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x4a3c28, 0.8);
+      loginGL.scene.add(hemi);
+      const sun = new THREE.DirectionalLight(0xffd9a0, 0.9);
+      sun.position.set(6, 10, 4);
+      loginGL.scene.add(sun);
+      // ground disc
+      const gnd = new THREE.Mesh(
+        new THREE.CircleGeometry(16, 40),
+        new THREE.MeshLambertMaterial({color:0x3b3f2e})
+      );
+      gnd.rotation.x = -Math.PI/2;
+      gnd.position.y = -0.01;
+      loginGL.scene.add(gnd);
+      // decorative castle on a small hill
+      const castle = buildMiniCastle();
+      castle.position.set(0, 0, 0);
+      loginGL.scene.add(castle);
+      // sparkles
+      const sparkMat = new THREE.MeshBasicMaterial({color:0xffd48e});
+      for(let i=0;i<14;i++){
+        const s = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), sparkMat);
+        s.position.set((Math.random()-0.5)*8, 1+Math.random()*5, (Math.random()-0.5)*8);
+        s.userData.speed = 0.15+Math.random()*0.4;
+        loginGL.scene.add(s);
+      }
+      animateLogin();
+    }catch(e){ /* graceful: no bg scene if THREE fails */ }
+  };
+  // wait for THREE then start
+  if(typeof THREE !== 'undefined') start();
+  else{
+    const iv = setInterval(()=>{
+      if(typeof THREE !== 'undefined'){ clearInterval(iv); start(); }
+    }, 150);
+    setTimeout(()=>clearInterval(iv), 8000);
+  }
+}
+
+function buildMiniCastle(){
+  const g = new THREE.Group();
+  const lamM = (c,o={})=>new THREE.MeshLambertMaterial(Object.assign({color:c}, o));
+  // base
+  const base = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.4, 1.6), lamM(0x9a958d));
+  base.position.y = 0.7;
+  g.add(base);
+  // roof
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.9, 4), lamM(0x8c4536));
+  roof.position.y = 1.9;
+  roof.rotation.y = Math.PI/4;
+  g.add(roof);
+  // towers
+  [[-0.85,-0.7],[0.85,-0.7],[-0.85,0.7],[0.85,0.7]].forEach(([tx,tz])=>{
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 1.7, 8), lamM(0x8a8580));
+    t.position.set(tx, 0.85, tz);
+    g.add(t);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.5, 8), lamM(0x6f6a66));
+    cap.position.set(tx, 1.85, tz);
+    g.add(cap);
+  });
+  // windows glow
+  const winMat = new THREE.MeshBasicMaterial({color:0xffc46a});
+  for(let i=-1;i<=1;i++){
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.34), winMat);
+    w.position.set(i*0.5, 1.05, 0.81);
+    g.add(w);
+  }
+  // flag
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), lamM(0x4a4238));
+  pole.position.set(0, 2.55, 0);
+  g.add(pole);
+  const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.3), lamM(0xef6a58, {side:THREE.DoubleSide}));
+  flag.position.set(0.26, 2.85, 0);
+  g.add(flag);
+  // a couple trees
+  [[2.2,0.4],[1.9,-1.7],[-2.1,1.5]].forEach(([tx,tz],i)=>{
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.11,0.7,5), lamM(0x5a4226));
+    tr.position.set(tx, 0.35, tz);
+    g.add(tr);
+    const cr = new THREE.Mesh(new THREE.IcosahedronGeometry(0.5, 0), lamM(0x4e9a45));
+    cr.position.set(tx, 0.95, tz);
+    g.add(cr);
+  });
+  return g;
+}
+
+function animateLogin(){
+  loginGL.raf = requestAnimationFrame(animateLogin);
+  if(!loginGL.renderer) return;
+  const t = performance.now()/1000;
+  // gentle rotation + bobbing
+  loginGL.camera.position.x = 5 * Math.cos(t*0.12);
+  loginGL.camera.position.z = 5 * Math.sin(t*0.12);
+  loginGL.camera.lookAt(0, 0.7, 0);
+  // sparkle float
+  loginGL.scene.children.forEach(o=>{
+    if(o.userData && o.userData.speed){
+      o.position.y += Math.sin(t*1.5 + o.position.x)*0.004;
+    }
+  });
+  loginGL.renderer.render(loginGL.scene, loginGL.camera);
+}
+
+function stopLoginScene(){
+  if(loginGL.raf){ cancelAnimationFrame(loginGL.raf); loginGL.raf = 0; }
+  if(loginGL.renderer){ try{ loginGL.renderer.dispose(); }catch(_){} loginGL.renderer = null; }
+}
+
 const RES_ICO = {gold:'💰', wood:'🪵', food:'🌾', stone:'🪨'};
 const MISSION_FA = {
   scout:'شناسایی', hunt:'شکار', mine:'استخراج', raid_bandits:'حمله به راهزنان', diplomacy:'دیپلماسی'
@@ -566,11 +855,12 @@ function fmt(n){
   return String(n);
 }
 
-function toast(msg){
+function toast(msg, isError){
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = msg;
   document.body.appendChild(el);
+  if(isError) Snd.error();
   setTimeout(()=>el.remove(), 2800);
 }
 
@@ -642,15 +932,27 @@ $('#auth-form').onsubmit = async (e)=>{
   }
 };
 
+$('#btn-sound').onclick = ()=>{
+  Snd.muted = !Snd.muted;
+  $('#btn-sound').textContent = Snd.muted ? '🔇' : '🔊';
+  $('#btn-sound').classList.toggle('muted', Snd.muted);
+  if(!Snd.muted) Snd.click();
+};
+
 $('#btn-logout').onclick = ()=>{
   localStorage.removeItem('castel_token');
   state.token = '';
   state.data = null;
   state.selectedCell = null;
   gl.selectedCell = null;
+  dailyShown = false;
+  tutShown = false;
+  $('#daily-banner').classList.add('hidden');
+  $('#tut-banner').classList.add('hidden');
   if(ws){ try{ws.close()}catch(_){}}
   $('#screen-game').classList.add('hidden');
   $('#screen-login').classList.remove('hidden');
+  startLoginScene();
   if(gl.raf){ cancelAnimationFrame(gl.raf); gl.raf = 0; }
   try{
     gl.renderer.dispose();
@@ -661,6 +963,7 @@ $('#btn-logout').onclick = ()=>{
 };
 
 async function enterGame(){
+  stopLoginScene();
   $('#screen-login').classList.add('hidden');
   $('#screen-game').classList.remove('hidden');
   state.selectedCell = null;
@@ -702,6 +1005,8 @@ function renderAll(){
   renderMissions();
   renderLog();
   renderProd();
+  maybeShowDaily();
+  maybeShowTutorial();
   // keep 3D world in sync (safe no-op when 3D not yet initialized)
   syncWorld();
 }
@@ -709,6 +1014,79 @@ function renderAll(){
 function syncWorldSafe(){
   if(gl.world) syncWorld();
 }
+
+/* ---------- daily reward ---------- */
+let dailyShown = false;
+function maybeShowDaily(){
+  if(dailyShown || !state.data?.user) return;
+  const u = state.data.user;
+  const last = u.last_daily||0;
+  const todayK = Math.floor(Date.now()/1000/86400);
+  if(!last || Math.floor(last/86400) < todayK){
+    dailyShown = true;
+    const streak = (last && Math.floor(last/86400) === todayK-1) ? (u.daily_streak||0)+1 : 1;
+    $('#daily-text').textContent = `پاداش روزانه${streak>1 ? ` · ${streak} روز متوالی 🔥` : ''} آماده است!`;
+    $('#daily-banner').classList.remove('hidden');
+  }
+}
+$('#daily-claim').onclick = async ()=>{
+  try{
+    const res = await api('/api/daily', {});
+    if(res.state) state.data = res.state;
+    const r = res.reward||{};
+    toast(`🎁 پاداش روز ${res.streak}: 💰${r.gold} 🪵${r.wood} 🌾${r.food} 🪨${r.stone}`);
+    Snd.upgrade();
+    $('#daily-banner').classList.add('hidden');
+    renderAll();
+  }catch(e){ toast(e.message, true); }
+};
+$('#daily-x').onclick = ()=> $('#daily-banner').classList.add('hidden');
+
+/* ---------- tutorial steps ---------- */
+let tutShown = false;
+function maybeShowTutorial(){
+  if(tutShown || !state.data?.user || !state.data.catalog?.tutorial) return;
+  const step = state.data.user.tutorial_step||0;
+  const steps = state.data.catalog.tutorial;
+  if(step >= steps.length) return;
+  tutShown = true;
+  const cur = steps[step];
+  const reqMet = checkTutRequirement(cur, step);
+  $('#tut-text').textContent = `راهنما (${step+1}/${steps.length}): ${cur.desc}`;
+  const btn = $('#tut-claim');
+  btn.disabled = !reqMet;
+  btn.textContent = reqMet ? 'دریافت پاداش ✅' : 'شرط انجام نشده';
+  $('#tut-banner').classList.remove('hidden');
+}
+function checkTutRequirement(cur, step){
+  const buildings = state.data.buildings||[];
+  const units = state.data.units||[];
+  const now = Date.now()/1000;
+  const has = (t)=> buildings.some(b=>b.type===t && !(b.finish_at && b.finish_at>now));
+  if(cur.name==='استقرار قلعه') return has('castle');
+  if(cur.name==='استخراج طلا') return has('gold_mine');
+  if(cur.name==='تأمین چوب') return has('lumber_camp');
+  if(cur.name==='کشت و زرع') return has('farm');
+  if(cur.name==='استخراج سنگ') return has('quarry');
+  if(cur.name==='لشکرگاه') return has('barracks');
+  if(cur.name==='آموزش سرباز') return units.some(u=>u.type==='spearman' && u.count>0);
+  return true;
+}
+$('#tut-claim').onclick = async ()=>{
+  try{
+    const step = state.data.user.tutorial_step||0;
+    const res = await api('/api/tutorial', {step: step+1});
+    if(res.state) state.data = res.state;
+    const r = res.reward||{};
+    toast(`✅ ${res.next}. ${Object.entries(r).filter(([,v])=>v>0).map(([k,v])=>`${RES_ICO[k]}+${v}`).join(' ')}`);
+    Snd.upgrade();
+    $('#tut-banner').classList.add('hidden');
+    tutShown = false;
+    renderAll();
+    maybeShowTutorial();
+  }catch(e){ toast(e.message, true); }
+};
+$('#tut-x').onclick = ()=> $('#tut-banner').classList.add('hidden');
 
 function renderProd(){
   const bi = cat().buildings;
@@ -729,12 +1107,21 @@ function renderProd(){
 function renderUnits(){
   const list = $('#units-list');
   const have = new Map((state.data.units||[]).map(u=>[u.type,u.count]));
+  const training = new Map((state.data.units||[]).filter(u=>u.training_count>0).map(u=>[u.type,u]));
   const ui = cat().units;
   list.innerHTML = '';
   Object.entries(ui).forEach(([type, info])=>{
     const count = have.get(type)||0;
+    const tr = training.get(type);
     const card = document.createElement('div');
     card.className = 'item-card';
+    let trHtml = '';
+    if(tr){
+      const remain = Math.max(0, tr.ready_at - Date.now()/1000);
+      const cost = Math.max(5, Math.floor(remain*2));
+      trHtml = `<p class="train-progress">🛠️ در حال آموزش <b>${tr.training_count}</b> · تا <b>${fmtTime(remain)}</b>
+        <button class="btn sm" data-complete="${type}">⚡ ${cost}💰</button></p>`;
+    }
     card.innerHTML = `
       <div class="meta">
         <div class="icon">${info.icon}</div>
@@ -742,11 +1129,22 @@ function renderUnits(){
           <h4>${info.name}</h4>
           <p>⚔️${info.atk} 🛡️${info.def} · تعداد: <b>${count}</b></p>
           <p>${costHtml(info.cost)}</p>
+          ${trHtml}
         </div>
       </div>
       <button class="btn sm" data-train="${type}">تعلیم</button>
     `;
-    card.querySelector('button').onclick = ()=> openTrain(type);
+    card.querySelector('[data-train]').onclick = ()=> openTrain(type);
+    const comp = card.querySelector('[data-complete]');
+    if(comp) comp.onclick = async ()=>{
+      try{
+        const res = await api('/api/complete_train', {utype: type, count: 1});
+        if(res.state) state.data = res.state;
+        toast('⚡ آموزش کامل شد!');
+        Snd.upgrade();
+        renderAll();
+      }catch(e){ toast(e.message, true); }
+    };
     list.appendChild(card);
   });
 }
@@ -779,6 +1177,11 @@ function renderPlayers(){
     };
     list.appendChild(card);
   });
+  // keep attack box visible if a player was already selected
+  if(state.selectedPlayer){
+    const sel = players.find(p=>p.id===state.selectedPlayer);
+    if(sel) showAttackBox(sel);
+  }
 }
 
 function showAttackBox(p){
@@ -823,9 +1226,40 @@ $('#btn-attack').onclick = async ()=>{
     if(res.state) state.data = res.state;
     toast(res.winner==='attacker' ? 'پیروزی! 🎉' : 'شکست ⚔️');
     prependLog(res.log, res.winner==='attacker'?'win':'lose');
+    Snd.battle();
+    // battle burst effect on our castle
+    battleBurst(res.winner==='attacker' ? 0xffd48e : 0xef6a58);
     renderAll();
-  }catch(e){ toast(e.message); }
+  }catch(e){ toast(e.message, true); }
 };
+
+/* battle burst — colored sparks over our castle */
+function battleBurst(color){
+  if(!gl.scene) return;
+  const castle = (state.data.buildings||[]).find(b=>b.type==='castle');
+  const cx = castle ? castle.x : 2;
+  const cz = castle ? castle.y : 2;
+  // reuse dust system with more energy
+  gyroBurst(cx, cz, color);
+}
+function gyroBurst(x, y, color){
+  const worldX = x*CELL - WORLD_HALF;
+  const worldZ = y*CELL - WORLD_HALF;
+  const mat = new THREE.MeshBasicMaterial({color, transparent:true, opacity:0.9});
+  for(let i=0;i<24;i++){
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.1+Math.random()*0.16, 0.1+Math.random()*0.16, 0.1+Math.random()*0.16), mat);
+    p.position.set(worldX, 0.8+Math.random()*1.5, worldZ);
+    const ang = Math.random()*Math.PI*2;
+    const sp = 1.5 + Math.random()*2.5;
+    p.userData.vx = Math.cos(ang)*sp;
+    p.userData.vz = Math.sin(ang)*sp;
+    p.userData.vy = 2.5 + Math.random()*2.5;
+    p.userData.life = 0;
+    p.userData.maxLife = 0.8 + Math.random()*0.5;
+    gl.scene.add(p);
+    fx.particles.push(p);
+  }
+}
 
 function renderMissions(){
   const list = $('#missions-list');
@@ -854,7 +1288,7 @@ function renderMissions(){
         if(res.state) state.data = res.state;
         toast('ماموریت انجام شد!');
         renderAll();
-      }catch(e){ toast(e.message); }
+      }catch(e){ toast(e.message, true); }
     };
     list.appendChild(card);
   });
@@ -945,7 +1379,7 @@ $('#modal-confirm').onclick = async ()=>{
     await state.pending();
     $('#modal').classList.add('hidden');
     state.pending = null;
-  }catch(e){ toast(e.message); }
+  }catch(e){ toast(e.message, true); }
   finally{ btn.disabled = false; }
 };
 
@@ -962,10 +1396,12 @@ function openBuild(plot){
   const choices = allowed.map(type=>{
     const info = bi[type];
     const icon = BUILD_ICON[type] || info.icon;
+    const t = info.time ? fmtTime(info.time) : '';
     return `<div class="build-choice" data-type="${type}">
       <div class="ico">${icon}</div>
       <div class="nm">${info.name}</div>
       <div class="cost-mini">${costHtml(info.cost||{})}</div>
+      ${t ? `<div class="build-time">⏱️ ${t}</div>` : ''}
     </div>`;
   }).join('');
   openModal({
@@ -979,8 +1415,11 @@ function openBuild(plot){
       const res = await api('/api/build', {btype: state.selectedBuildType, x, y});
       if(res.state) state.data = res.state;
       const nm = bi[state.selectedBuildType]?.name || 'ساختمان';
-      toast(nm + ' ساخته شد!');
-      actionLabel('🏗️ ' + nm + ' ساخته شد');
+      const tm = bi[state.selectedBuildType]?.time || 20;
+      toast(`🏗️ ساخت ${nm} آغاز شد (${fmtTime(tm)})`);
+      actionLabel('🏗️ ' + nm + ' در حال ساخت');
+      Snd.build();
+      spawnDust(x, y);
       syncWorld();
       if(state.selectedCell && state.selectedCell[0]===x && state.selectedCell[1]===y){
         showSideCard(x,y);
@@ -1020,15 +1459,20 @@ function openUpgrade(b){
   }
   const icon = BUILD_ICON[b.type] || info.icon || '';
   const prod = Object.entries(info.prod||{}).map(([k,v])=>`${RES_ICO[k]}+${v*b.level}/س`).join(' ');
+  const upTime = b.type==='castle'
+    ? ({2:120,3:300,4:600,5:1200}[nxt]||300)
+    : Math.min(3600, (bi[b.type]?.time||20) * nxt);
   openModal({
     title: `${icon} ${info.name||b.type}`,
-    desc: `انتخاب‌شده · سطح ${b.level}` + (prod ? ` · تولید: ${prod}` : '') + ` → ارتقا به ${nxt}`,
+    desc: `انتخاب‌شده · سطح ${b.level}` + (prod ? ` · تولید: ${prod}` : '') + ` → ارتقا به ${nxt} ⏱️ ${fmtTime(upTime)}`,
     cost,
     onConfirm: async ()=>{
       const res = await api('/api/upgrade', {bid: b.id});
       if(res.state) state.data = res.state;
-      toast(`ارتقا به سطح ${res.level}`);
-      actionLabel(`⬆️ ${info.name||''} سطح ${res.level}`);
+      toast(`ارتقا به سطح ${res.level} آغاز شد (${fmtTime(upTime)})`);
+      actionLabel(`⬆️ ${info.name||''} در حال ارتقا`);
+      Snd.upgrade();
+      spawnDust(b.x, b.y, 0xffd48e);
       syncWorld();
       if(state.selectedCell && state.selectedCell[0]===b.x && state.selectedCell[1]===b.y){
         showSideCard(b.x,b.y);
@@ -1039,14 +1483,16 @@ function openUpgrade(b){
 
 function openTrain(type){
   const info = cat().units[type];
+  const tt = info.train_time ? fmtTime(info.train_time) : '';
   openModal({
     title: `تعلیم ${info.name}`,
-    desc: 'یک واحد تعلیم داده می‌شود. برای تعداد بیشتر دوباره بزن.',
+    desc: `یک واحد تعلیم داده می‌شود. برای تعداد بیشتر دوباره بزن.${tt ? ` ⏱️ ${tt}` : ''}`,
     cost: info.cost,
     onConfirm: async ()=>{
       const res = await api('/api/train', {utype: type, count: 1});
       if(res.state) state.data = res.state;
-      toast(`${info.name} تعلیم شد`);
+      toast(`آموزش ${info.name} آغاز شد (${tt})`);
+      Snd.train();
       renderAll();
     }
   });
@@ -1207,9 +1653,11 @@ gl.init3D = function(){
   gl.camera = new THREE.PerspectiveCamera(50, wrap.clientWidth / wrap.clientHeight, 0.1, 200);
   gl.camera.position.set(0, 10, 14);
 
-  gl.renderer = new THREE.WebGLRenderer({canvas: $('#gl-canvas'), antialias:true});
+  gl.renderer = new THREE.WebGLRenderer({canvas: $('#gl-canvas'), antialias:true, powerPreference:'high-performance'});
   gl.renderer.setSize(wrap.clientWidth, wrap.clientHeight, false);
-  gl.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  // cap pixel ratio: lower on mobile & small screens for battery/heat
+  const isSmall = Math.min(window.innerWidth||800, window.innerHeight||600) < 720;
+  gl.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, isSmall ? 1.5 : 2));
   gl.renderer.shadowMap.enabled = true;
   gl.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   gl.renderer.outputEncoding = THREE.sRGBEncoding;
@@ -1222,7 +1670,8 @@ gl.init3D = function(){
   const sun = new THREE.DirectionalLight(0xfff1d6, 1.0);
   sun.position.set(9, 16, 6);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const smallDevice = Math.min(window.innerWidth||800, window.innerHeight||600) < 720;
+  sun.shadow.mapSize.set(smallDevice ? 1024 : 2048, smallDevice ? 1024 : 2048);
   sun.shadow.camera.left = -16; sun.shadow.camera.right = 16;
   sun.shadow.camera.top = 16; sun.shadow.camera.bottom = -16;
   sun.shadow.camera.near = 1; sun.shadow.camera.far = 40;
@@ -1296,6 +1745,28 @@ gl.init3D = function(){
     s.userData.baseY = s.position.y;
     gl.scene.add(s);
     gl.sparks.push(s);
+  }
+
+  // birds — a small flock circling above
+  gl.birds = [];
+  const birdMat = new THREE.MeshBasicMaterial({color:0x3a4147});
+  for(let i=0;i<5;i++){
+    const bird = new THREE.Group();
+    const wingL = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.16), birdMat);
+    wingL.position.x = -0.25;
+    const wingR = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.16), birdMat);
+    wingR.position.x = 0.25;
+    bird.add(wingL); bird.add(wingR);
+    bird.userData = {
+      angle: i * (Math.PI*2/5),
+      radius: 9 + Math.random()*3,
+      speed: 0.12 + Math.random()*0.08,
+      height: 6 + Math.random()*2.5,
+      flap: Math.random()*Math.PI*2,
+      wingL, wingR,
+    };
+    gl.scene.add(bird);
+    gl.birds.push(bird);
   }
 
   // input
@@ -1644,6 +2115,44 @@ function buildBuilding(type, level, x, y){
   return g;
 }
 
+/* scaffolding model for buildings under construction */
+function buildScaffold(type, x, y){
+  const g = new THREE.Group();
+  const cxp = x*CELL - WORLD_HALF;
+  const czp = y*CELL - WORLD_HALF;
+  const woodC = 0x8a6a3e;
+  const frameC = 0x6e5230;
+  // base platform
+  const base = mesh(new THREE.BoxGeometry(1.4, 0.14, 1.4), lam('sc_base', woodC));
+  base.position.y = 0.45;
+  g.add(base);
+  // 4 corner poles
+  [[-0.6,-0.6],[0.6,-0.6],[-0.6,0.6],[0.6,0.6]].forEach(([px,pz])=>{
+    const pole = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 5), lam('sc_pole', frameC));
+    pole.position.set(px, 1.0, pz);
+    g.add(pole);
+  });
+  // X-braces
+  for(let i=0;i<2;i++){
+    const brace = mesh(new THREE.BoxGeometry(1.3, 0.05, 0.05), lam('sc_brace', frameC));
+    brace.position.set(0, 0.95 + i*0.4, 0);
+    brace.rotation.y = Math.PI/4;
+    g.add(brace);
+  }
+  // hammer & planks pile
+  const planks = mesh(new THREE.BoxGeometry(0.7, 0.1, 0.5), lam('sc_planks', woodC));
+  planks.position.set(0.35, 0.55, 0.4);
+  planks.rotation.y = 0.3;
+  g.add(planks);
+  const hammer = mesh(new THREE.BoxGeometry(0.14, 0.14, 0.3), lam('sc_hammer', 0x4a4238));
+  hammer.position.set(-0.4, 1.35, 0);
+  hammer.rotation.z = 0.7;
+  g.add(hammer);
+  g.position.set(cxp, 0, czp);
+  g.userData = {kind:'building', x:x, y:y, type:type, level:0, building:true};
+  return g;
+}
+
 function spawnBuilding(b){
   const key = b.x+','+b.y;
   const existing = gl.buildings.get(key);
@@ -1651,7 +2160,8 @@ function spawnBuilding(b){
     gl.world.remove(existing.obj);
     existing.obj.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
   }
-  const obj = buildBuilding(b.type, b.level, b.x, b.y);
+  const underConstruction = b.finish_at && b.finish_at > (Date.now()/1000);
+  const obj = underConstruction ? buildScaffold(b.type, b.x, b.y) : buildBuilding(b.type, b.level, b.x, b.y);
   // pop-in animation
   obj.scale.setScalar(0.01);
   obj.userData.popIn = {t:0};
@@ -1680,7 +2190,8 @@ function syncWorld(){
   (state.data.buildings||[]).forEach(b=>{
     const key = b.x+','+b.y;
     const e = gl.buildings.get(key);
-    if(e && (e.b.level!==b.level || e.b.type!==b.type)){
+    const isBuilding = !!(b.finish_at && b.finish_at > (Date.now()/1000));
+    if(e && (e.b.level!==b.level || e.b.type!==b.type || !!e.b.finish_at !== isBuilding)){
       gl.world.remove(e.obj);
       e.obj.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
       gl.buildings.delete(key);
@@ -1949,14 +2460,19 @@ function selectCell(x, y){
   const key = x+','+y;
   state.selectedCell = [x,y];
   gl.selectedCell = [x,y];
+  Snd.select();
   // ring
-  gl.selectionRing.visible = true;
-  gl.selectionRing.position.set(x*CELL-WORLD_HALF, 0.12, y*CELL-WORLD_HALF);
+  if(gl.selectionRing){
+    gl.selectionRing.visible = true;
+    gl.selectionRing.position.set(x*CELL-WORLD_HALF, 0.12, y*CELL-WORLD_HALF);
+  }
   // flash hover raise for selection
-  const tiles = gl.tiles.children;
-  for(const t of tiles){
-    if(t.name === 'tile' && t.userData.x===x && t.userData.y===y){
-      t.position.y = 0.42;
+  if(gl.tiles){
+    const tiles = gl.tiles.children;
+    for(const t of tiles){
+      if(t.name === 'tile' && t.userData.x===x && t.userData.y===y){
+        t.position.y = 0.42;
+      }
     }
   }
   showSideCard(x,y);
@@ -1983,6 +2499,17 @@ function buildAt(x,y){
   return (state.data.buildings||[]).find(b=>b.x===x && b.y===y) || null;
 }
 
+function isConstructing(b){
+  return !!(b.finish_at && b.finish_at > (Date.now()/1000));
+}
+
+function fmtTime(sec){
+  sec = Math.max(0, Math.floor(sec));
+  const m = Math.floor(sec/60), s = sec%60;
+  if(m>0) return m+'م '+s+'ث';
+  return s+'ث';
+}
+
 function showSideCard(x,y){
   const plot = plotAt(x,y);
   if(!plot){ hideSideCard(); return; }
@@ -1993,11 +2520,45 @@ function showSideCard(x,y){
   if(b){
     const info = bi[b.type]||{name:b.type, icon:'🏠', prod:{}};
     const icon = BUILD_ICON[b.type] || info.icon || '🏠';
+    const buildingNow = isConstructing(b);
+    if(buildingNow){
+      const remain = Math.max(0, b.finish_at - Date.now()/1000);
+      const cost = Math.max(5, Math.floor(remain*2));
+      html = `
+        <button class="side-hide" id="side-hide-inner" aria-label="بستن">×</button>
+        <div class="side-title">🛠️ ${info.name||b.type} <span style="opacity:.75;font-size:.85rem">در حال ساخت</span></div>
+        <div class="side-sub">تکمیل تا <b id="side-timer">${fmtTime(remain)}</b> دیگر</div>
+        <button class="side-btn" id="side-complete">⚡ تکمیل فوری (💰 ${cost})</button>
+        <div class="side-tagline">برای این مدت صبر کن یا با طلا تکمیل کن.</div>
+      `;
+      body.innerHTML = html;
+      $('#side-card').classList.remove('hidden');
+      sideCloseHook();
+      $('#side-complete').onclick = async ()=>{
+        try{
+          const res = await api('/api/complete', {bid: b.id});
+          if(res.state) state.data = res.state;
+          toast('⚡ ساخت تکمیل شد!');
+          Snd.upgrade();
+          spawnDust(b.x, b.y, 0xffd48e);
+          syncWorld();
+          if(state.selectedCell) showSideCard(state.selectedCell[0], state.selectedCell[1]);
+          renderAll();
+        }catch(e){ toast(e.message, true); }
+      };
+      return;
+    }
     const prod = Object.entries(info.prod||{}).map(([k,v])=>`${RES_ICO[k]}${v*b.level}/س`).join(' ');
+    let marketHtml = '';
+    if(b.type === 'market'){
+      marketHtml = `<div class="side-sub" style="margin-top:6px"><b>بازار</b> — منابع را مبادله کن</div>
+        <button class="side-btn ghost sm" id="side-trade">⚖️ باز کردن بازار</button>`;
+    }
     html = `
       <button class="side-hide" id="side-hide-inner" aria-label="بستن">×</button>
       <div class="side-title">${icon} ${info.name||b.type} <span style="opacity:.75;font-size:.85rem">سطح ${b.level}</span></div>
       <div class="side-sub">${prod ? 'تولید: '+prod : 'ساختمان خدماتی'}</div>
+      ${marketHtml}
       <button class="side-btn" id="side-upgrade">ارتقا به سطح ${b.level+1}</button>
       <button class="side-btn ghost" id="side-inspect">جزئیات</button>
     `;
@@ -2015,7 +2576,6 @@ function showSideCard(x,y){
   }
   body.innerHTML = html;
   $('#side-card').classList.remove('hidden');
-  // handlers — use captured element to avoid stacking listeners
   const closeBtn = $('#side-hide');
   const closeInner = $('#side-hide-inner');
   if(closeBtn && !closeBtn.dataset.hooked){ closeBtn.dataset.hooked='1'; closeBtn.addEventListener('click', hideSideCard); }
@@ -2023,14 +2583,60 @@ function showSideCard(x,y){
   if(b){
     $('#side-upgrade').onclick = ()=> openUpgrade(b);
     $('#side-inspect').onclick = ()=> openUpgrade(b);
+    if(b.type==='market' && $('#side-trade')) $('#side-trade').onclick = ()=> openMarket(b);
   } else {
     $('#side-build').onclick = ()=> openBuild(plot);
   }
 }
 
+function sideCloseHook(){
+  const closeBtn = $('#side-hide');
+  const closeInner = $('#side-hide-inner');
+  if(closeBtn && !closeBtn.dataset.hooked){ closeBtn.dataset.hooked='1'; closeBtn.addEventListener('click', hideSideCard); }
+  if(closeInner && !closeInner.dataset.hooked){ closeInner.dataset.hooked='1'; closeInner.addEventListener('click', hideSideCard); }
+}
+
 function hideSideCard(){
   $('#side-card').classList.add('hidden');
   $('#side-body').innerHTML = '';
+}
+
+/* ---------- market ---------- */
+const RES_NAMES = {gold:'طلا', wood:'چوب', food:'غذا', stone:'سنگ'};
+function openMarket(b){
+  const rates = (cat().markets||{});
+  const lv = b.level || 1;
+  const mult = 1 + (lv-1)*0.08;
+  const pairs = [];
+  for(const g in rates){
+    for(const t in rates[g]){
+      pairs.push({give:g, take:t, rate: rates[g][t]*mult});
+    }
+  }
+  let rows = '';
+  pairs.forEach(p=>{
+    rows += `<div class="trade-row" data-g="${p.give}" data-t="${p.take}">
+      <span>${RES_ICO[p.give]} ${RES_NAMES[p.give]} → ${RES_ICO[p.take]} ${RES_NAMES[p.take]}</span>
+      <span class="trade-rate">× ${p.rate.toFixed(2)}</span>
+      <input type="number" min="1" value="10" class="trade-amt" />
+    </div>`;
+  });
+  openModal({
+    title: '⚖️ بازار',
+    desc: `نرخ مبادله با سطح ${lv} — مبلغی را وارد کن و بفروش`,
+    extraHtml: `<div class="trade-list">${rows}</div>`,
+    onConfirm: async ()=>{
+      const rowEls = $$('.trade-row');
+      for(const row of rowEls){
+        const amt = parseInt(row.querySelector('.trade-amt').value, 10)||0;
+        if(amt <= 0) continue;
+        const res = await api('/api/trade', {give: row.dataset.g, give_amount: amt, take: row.dataset.t});
+        if(res.state) state.data = res.state;
+        toast(`⚖️ ${fmt(amt)} ${RES_NAMES[row.dataset.g]} → ${fmt(res.gained)} ${RES_NAMES[row.dataset.t]}`);
+        renderAll();
+      }
+    }
+  });
 }
 
 /* ---------- minimap ---------- */
@@ -2042,6 +2648,9 @@ function drawMinimap(){
   ctx.clearRect(0,0,S,S);
   const pad = 6;
   const cell = (S - pad*2) / GRID;
+  // soft background
+  ctx.fillStyle = 'rgba(0,0,0,.3)';
+  ctx.fillRect(0,0,S,S);
   const plots = mapInfo().plots||[];
   plots.forEach(p=>{
     const tc = TERRAIN_COLORS[p.terrain] || TERRAIN_COLORS.village;
@@ -2049,32 +2658,69 @@ function drawMinimap(){
     ctx.fillStyle = col;
     ctx.fillRect(pad + p.x*cell, pad + p.y*cell, cell, cell);
   });
+  // grid lines
+  ctx.strokeStyle = 'rgba(255,255,255,.08)';
+  ctx.lineWidth = 0.5;
+  for(let i=0;i<=GRID;i++){
+    ctx.beginPath();
+    ctx.moveTo(pad + i*cell, pad);
+    ctx.lineTo(pad + i*cell, S-pad);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(pad, pad + i*cell);
+    ctx.lineTo(S-pad, pad + i*cell);
+    ctx.stroke();
+  }
+  // buildings — colored by type
+  const BUILD_MM_COLOR = {castle:'#ffd48e', gold_mine:'#ffd54f', lumber_camp:'#8d6e63', farm:'#c9b458', quarry:'#9e9e9e', barracks:'#ef6a58'};
   (state.data.buildings||[]).forEach(b=>{
-    const tc = TERRAIN_COLORS.farm;
-    const col = '#'+new THREE.Color(0xffd48e).getHexString();
+    const col = BUILD_MM_COLOR[b.type] || '#ffd48e';
     ctx.fillStyle = col;
     ctx.fillRect(pad + b.x*cell + 3, pad + b.y*cell + 3, cell-6, cell-6);
   });
   // view indicator
-  if(gl.camera){
+  if(gl.camera && gl.cam.target){
     const t = gl.cam.target;
     const cx = pad + ((t.x + WORLD_HALF)/CELL)*cell;
     const cy = pad + ((t.z + WORLD_HALF)/CELL)*cell;
-    ctx.strokeStyle = 'rgba(255,212,142,.9)';
+    ctx.strokeStyle = 'rgba(255,255,255,.85)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.arc(cx, cy, 5, 0, Math.PI*2);
+    ctx.arc(cx, cy, 6, 0, Math.PI*2);
     ctx.stroke();
+    // direction wedge
+    const dir = new THREE.Vector3();
+    gl.camera.getWorldDirection(dir);
+    const dx = dir.x, dz = dir.z;
+    const len = 7;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + dx*len, cy + dz*len);
+    ctx.stroke();
+  }
+  // selection marker
+  if(gl.selectedCell){
+    const [sx, sy] = gl.selectedCell;
+    ctx.strokeStyle = '#ffd48e';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(pad + sx*cell + 2, pad + sy*cell + 2, cell-4, cell-4);
   }
 }
 
-/* click minimap → move camera there */
+/* click minimap → move camera there + collapse after */
 (function initMinimap(){
   const mm = $('#minimap');
   const cv = $('#minimap-canvas');
   if(!mm || !cv) return;
-  mm.addEventListener('click', (e)=>{
+  let dragging = false;
+  let downPos = null;
+  mm.addEventListener('pointerdown', (e)=>{
     if(!gl.camera || !gl.world) return;
+    downPos = [e.clientX, e.clientY];
+    dragging = true;
+  });
+  mm.addEventListener('pointermove', (e)=>{
+    if(!dragging || !downPos || !gl.camera || !gl.world) return;
     const rect = cv.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
@@ -2083,12 +2729,17 @@ function drawMinimap(){
     const cell = (S - pad*2) / GRID;
     const ix = (px*S - pad) / cell;
     const iy = (py*S - pad) / cell;
-    // world coords of that grid-index center
-    const worldX = (ix - (GRID-1)/2) * CELL;
-    const worldZ = (iy - (GRID-1)/2) * CELL;
+    const worldX = Math.max(-WORLD_HALF-CELL, Math.min(WORLD_HALF+CELL, (ix - (GRID-1)/2) * CELL));
+    const worldZ = Math.max(-WORLD_HALF-CELL, Math.min(WORLD_HALF+CELL, (iy - (GRID-1)/2) * CELL));
     gl.cam.target.set(worldX, 0, worldZ);
     gl.cam.moving = true;
+    drawMinimap();
   });
+  mm.addEventListener('pointerup', (e)=>{
+    dragging = false;
+    downPos = null;
+  });
+  mm.addEventListener('pointerleave', ()=>{ dragging = false; downPos = null; });
 })();
 
 function onResize(){
@@ -2107,7 +2758,23 @@ function animate(){
   const dt = Math.min(gl.clock.getDelta(), 0.05);
   const t = gl.clock.elapsedTime;
 
+  // 1Hz ticker: refresh timers if anything is building/training
+  if(!gl._tick || t - gl._tick > 1){
+    gl._tick = t;
+    const now = Date.now()/1000;
+    const busy = (state.data?.buildings||[]).some(b=>b.finish_at && b.finish_at > now)
+      || (state.data?.units||[]).some(u=>u.training_count>0 && u.ready_at > now);
+    if(busy){
+      // check completion: if something finished, pull fresh state via WS refresh
+      const justDone = (state.data?.buildings||[]).some(b=>b.finish_at && b.finish_at <= now)
+        || (state.data?.units||[]).some(u=>u.training_count>0 && u.ready_at <= now);
+      if(justDone && ws && ws.readyState===1) ws.send('refresh');
+      renderAll();
+    }
+  }
+
   updateCamera(dt);
+  updateFx(dt);
 
   // water waves (based on stored base heights to avoid accumulation)
   if(gl.water && gl.waterVerts && gl.waterBase){
@@ -2126,6 +2793,22 @@ function animate(){
     gl.clouds.children.forEach((c,i)=>{
       c.position.x += dt*0.03;
       if(c.position.x > 16) c.position.x = -16;
+    });
+  }
+
+  // birds circling + wing flap
+  if(gl.birds){
+    gl.birds.forEach(b=>{
+      const u = b.userData;
+      u.angle += dt*u.speed;
+      b.position.x = Math.cos(u.angle)*u.radius;
+      b.position.z = Math.sin(u.angle)*u.radius;
+      b.position.y = u.height + Math.sin(u.angle*2)*0.4;
+      b.rotation.y = -u.angle - Math.PI/2;
+      u.flap += dt*7;
+      const f = Math.sin(u.flap)*0.5;
+      u.wingL.rotation.z = f;
+      u.wingR.rotation.z = -f;
     });
   }
 
@@ -2177,7 +2860,10 @@ function easeOutBack(x){
 
 /* ---------- Boot ---------- */
 (async function boot(){
-  if(!state.token) return;
+  if(!state.token){
+    startLoginScene();
+    return;
+  }
   // wait for Three.js if CDN still loading
   if(typeof THREE === 'undefined'){
     await new Promise(res=>{
@@ -2197,7 +2883,7 @@ function easeOutBack(x){
 // start animation when screen visible
 (function watchStart(){
   const obs = new MutationObserver(()=>{
-    const gameVisible = !$('#screen-game')?.classList.contains('hidden');
+    const gameVisible = !$('#screen-game')?.classList.contains('hidden') && !document.hidden;
     if(gameVisible && gl.renderer && !gl.raf){
       animate();
     }
@@ -2207,6 +2893,18 @@ function easeOutBack(x){
     }
   });
   obs.observe(document.body, {attributes:true, attributeFilter:['class'], subtree:true});
+  // pause when tab hidden, resume when visible
+  document.addEventListener('visibilitychange', ()=>{
+    const gameVisible = !$('#screen-game')?.classList.contains('hidden') && !document.hidden;
+    if(gameVisible && gl.renderer && !gl.raf){
+      if(gl.clock) gl.clock.getDelta(); // reset delta to avoid jump
+      animate();
+    }
+    if(!gameVisible && gl.raf){
+      cancelAnimationFrame(gl.raf);
+      gl.raf = 0;
+    }
+  });
 })();
 </script>
 </body>

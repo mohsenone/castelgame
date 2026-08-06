@@ -57,6 +57,12 @@ BUILDINGS = {
         "name": "لشکرگاه",
         "icon": "⛺",
     },
+    "market": {
+        "cost": {"gold": 120, "wood": 80, "food": 100, "stone": 60},
+        "prod": {},
+        "name": "بازار",
+        "icon": "⚖️",
+    },
 }
 
 UNITS = {
@@ -72,6 +78,51 @@ CASTLE_UPGRADE = {
     4: {"gold": 4000, "wood": 3000, "food": 2000, "stone": 2000},
     5: {"gold": 10000, "wood": 8000, "food": 5000, "stone": 5000},
 }
+
+# -------- Timers & economy --------
+# Build/upgrade durations in seconds (scaled with target level)
+def build_time(btype: str, level: int) -> int:
+    base = {"gold_mine": 25, "lumber_camp": 20, "farm": 18, "quarry": 22, "barracks": 45, "castle": 90}
+    t = base.get(btype, 25) * max(1, level)
+    # castle upgrade times depend on castle level
+    if btype == "castle":
+        t = {1: 0, 2: 120, 3: 300, 4: 600, 5: 1200}.get(level, 300)
+    return min(t, 3600)
+
+
+def train_time(utype: str, count: int = 1) -> int:
+    t = {"spearman": 6, "archer": 10, "knight": 20, "catapult": 40}
+    return t.get(utype, 10) * max(1, count)
+
+
+def complete_cost(remaining_sec: int) -> int:
+    """gold cost to skip a timer: 2 gold per second remaining, min 5"""
+    return max(5, int(remaining_sec * 2))
+
+
+# Market exchange rates (base for market level 1)
+MARKET_RATES = {
+    # give -> take : [rate, rate_step_per_level]
+    "gold": {"wood": 0.8, "food": 0.6, "stone": 0.9},
+    "wood": {"gold": 0.5, "food": 0.6, "stone": 0.5},
+    "food": {"gold": 0.4, "wood": 0.5, "stone": 0.4},
+    "stone": {"gold": 0.7, "wood": 0.7, "food": 0.5},
+}
+
+# Daily reward scale by streak
+DAILY_BASE = {"gold": 150, "wood": 120, "food": 120, "stone": 100}
+DAILY_STREAKUP = {"gold": 40, "wood": 30, "food": 30, "stone": 25}
+
+# -------- Tutorial ----------
+TUTORIAL_STEPS = [
+    {"name": "استقرار قلعه", "desc": "قلعه را روی تپهٔ مرکزی بساز", "reward": {"gold": 50, "wood": 50}},
+    {"name": "استخراج طلا", "desc": "یک معدن طلا بساز", "reward": {"gold": 60, "wood": 30}},
+    {"name": "تأمین چوب", "desc": "یک چوب‌کشی بساز", "reward": {"gold": 40, "food": 40}},
+    {"name": "کشت و زرع", "desc": "یک مزرعه بساز", "reward": {"wood": 50, "food": 40}},
+    {"name": "استخراج سنگ", "desc": "یک سنگ‌کشی بساز", "reward": {"gold": 50, "stone": 60}},
+    {"name": "لشکرگاه", "desc": "لشکرگاه بساز (نیاز به قلعه)", "reward": {"gold": 80, "stone": 40}},
+    {"name": "آموزش سرباز", "desc": "نیزه‌دار تعلیم بده", "reward": {"gold": 100, "food": 60}},
+]
 
 # Buildable plots on the continuous map (each slot = one selectable site).
 # All start empty — player spends resources to build, then can upgrade.
@@ -132,8 +183,8 @@ TERRAIN_META = {
     "farm": {
         "name": "زمین کشاورزی",
         "icon": "🌾",
-        "blurb": "خاک حاصلخیز — اینجا می‌توانی مزرعه بسازی",
-        "allowed": ["farm"],
+        "blurb": "خاک حاصلخیز — اینجا می‌توانی مزرعه یا بازار بسازی",
+        "allowed": ["farm", "market"],
     },
     "citadel": {
         "name": "تپهٔ قلعه",
@@ -250,7 +301,10 @@ def init_db():
             map_x INTEGER DEFAULT 0,
             map_y INTEGER DEFAULT 0,
             last_tick INTEGER DEFAULT 0,
-            created_at INTEGER DEFAULT (strftime('%s','now'))
+            created_at INTEGER DEFAULT (strftime('%s','now')),
+            last_daily INTEGER DEFAULT 0,
+            daily_streak INTEGER DEFAULT 0,
+            tutorial_step INTEGER DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS sessions(
             token TEXT PRIMARY KEY,
@@ -265,6 +319,8 @@ def init_db():
             level INTEGER DEFAULT 1,
             x INTEGER NOT NULL,
             y INTEGER NOT NULL,
+            finish_at INTEGER DEFAULT 0,
+            pending_level INTEGER DEFAULT 0,
             FOREIGN KEY(user_id) REFERENCES users(id),
             UNIQUE(user_id, x, y)
         );
@@ -273,6 +329,8 @@ def init_db():
             user_id INTEGER NOT NULL,
             type TEXT NOT NULL,
             count INTEGER DEFAULT 0,
+            training_count INTEGER DEFAULT 0,
+            ready_at INTEGER DEFAULT 0,
             FOREIGN KEY(user_id) REFERENCES users(id),
             UNIQUE(user_id, type)
         );
@@ -309,6 +367,27 @@ def init_db():
             con.execute("ALTER TABLE users ADD COLUMN map_y INTEGER DEFAULT 0")
         except sqlite3.OperationalError:
             pass
+    # add new gameplay columns (idempotent)
+    new_cols = ["last_daily", "daily_streak", "tutorial_step"]
+    for c in new_cols:
+        if c not in cols:
+            try:
+                con.execute(f"ALTER TABLE users ADD COLUMN {c} INTEGER DEFAULT 0")
+            except sqlite3.OperationalError:
+                pass
+    try:
+        bcols = {r[1] for r in con.execute("PRAGMA table_info(buildings)").fetchall()}
+        if "finish_at" not in bcols:
+            con.execute("ALTER TABLE buildings ADD COLUMN finish_at INTEGER DEFAULT 0")
+        if "pending_level" not in bcols:
+            con.execute("ALTER TABLE buildings ADD COLUMN pending_level INTEGER DEFAULT 0")
+        ucols = {r[1] for r in con.execute("PRAGMA table_info(units)").fetchall()}
+        if "training_count" not in ucols:
+            con.execute("ALTER TABLE units ADD COLUMN training_count INTEGER DEFAULT 0")
+        if "ready_at" not in ucols:
+            con.execute("ALTER TABLE units ADD COLUMN ready_at INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     con.close()
 
 
@@ -416,6 +495,21 @@ def building_cost(btype: str, level: int) -> dict:
     return {k: v * level for k, v in base.items()}
 
 
+def market_level(con: sqlite3.Connection, user_id: int) -> int:
+    """level of user's market building (0 if none)"""
+    row = con.execute(
+        "SELECT level FROM buildings WHERE user_id=? AND type='market' AND finish_at=0", (user_id,)
+    ).fetchone()
+    return row["level"] if row else 0
+
+
+def daily_reward(streak: int) -> dict:
+    r = {}
+    for k, base in DAILY_BASE.items():
+        r[k] = base + (streak - 1) * DAILY_STREAKUP[k]
+    return r
+
+
 def ensure_missions(con: sqlite3.Connection, user_id: int):
     n = con.execute(
         "SELECT COUNT(*) c FROM missions WHERE user_id=? AND status='available'", (user_id,)
@@ -441,6 +535,29 @@ def ensure_missions(con: sqlite3.Connection, user_id: int):
         n += 1
 
 
+def finish_pending(con: sqlite3.Connection, user_id: int):
+    """Complete any building construction / unit training whose timer elapsed."""
+    now = int(time.time())
+    rows = con.execute(
+        "SELECT * FROM buildings WHERE user_id=? AND finish_at>0 AND finish_at<=?", (user_id, now)
+    ).fetchall()
+    for b in rows:
+        nxt = b["pending_level"] or b["level"]
+        con.execute("UPDATE buildings SET level=?, finish_at=0, pending_level=0 WHERE id=?", (nxt, b["id"]))
+        if b["type"] == "castle":
+            con.execute("UPDATE users SET castle_level=? WHERE id=?", (nxt, user_id))
+    # units training
+    trows = con.execute(
+        "SELECT * FROM units WHERE user_id=? AND training_count>0 AND ready_at>0 AND ready_at<=?",
+        (user_id, now),
+    ).fetchall()
+    for r in trows:
+        con.execute(
+            "UPDATE units SET count=count+?, training_count=0, ready_at=0 WHERE id=?",
+            (r["training_count"], r["id"]),
+        )
+
+
 def get_state(user_id: int) -> dict:
     tick_resources(user_id)
     con = get_con()
@@ -448,12 +565,13 @@ def get_state(user_id: int) -> dict:
     if not u:
         con.close()
         return {"user": None, "buildings": [], "units": [], "missions": [], "players": []}
+    finish_pending(con, user_id)
     ensure_missions(con, user_id)
     builds = con.execute(
-        "SELECT id, type, level, x, y FROM buildings WHERE user_id=? ORDER BY id", (user_id,)
+        "SELECT id, type, level, x, y, finish_at, pending_level FROM buildings WHERE user_id=? ORDER BY id", (user_id,)
     ).fetchall()
     units = con.execute(
-        "SELECT type, count FROM units WHERE user_id=? AND count>0", (user_id,)
+        "SELECT type, count, training_count, ready_at FROM units WHERE user_id=? AND (count>0 OR training_count>0)", (user_id,)
     ).fetchall()
     missions = con.execute(
         """SELECT id, mission_type, status, reward_gold, reward_wood, reward_food, reward_stone
@@ -482,7 +600,8 @@ def get_state(user_id: int) -> dict:
         "battles": [dict(b) for b in battles],
         "catalog": {
             "buildings": {
-                k: {"cost": v["cost"], "prod": v["prod"], "name": v["name"], "icon": v["icon"]}
+                k: {"cost": v["cost"], "prod": v["prod"], "name": v["name"], "icon": v["icon"],
+                    "time": build_time(k, 1)}
                 for k, v in BUILDINGS.items()
             },
             "units": {
@@ -492,10 +611,13 @@ def get_state(user_id: int) -> dict:
                     "def": v["def"],
                     "name": v["name"],
                     "icon": v["icon"],
+                    "train_time": train_time(k, 1),
                 }
                 for k, v in UNITS.items()
             },
             "map": map_catalog(),
+            "markets": MARKET_RATES,
+            "tutorial": TUTORIAL_STEPS,
             "grid_size": GRID_SIZE,
         },
     }
@@ -585,6 +707,24 @@ class AttackBody(BaseModel):
 
 class MissionBody(BaseModel):
     mission_id: int
+
+
+class CompleteBody(BaseModel):
+    bid: int
+
+
+class TradeBody(BaseModel):
+    give: str
+    give_amount: int = Field(ge=1, le=100000)
+    take: str
+
+
+class DailyBody(BaseModel):
+    pass
+
+
+class TutorialBody(BaseModel):
+    step: int = Field(ge=1, le=10)
 
 
 # ---------- App ----------
@@ -697,15 +837,16 @@ async def build(
         con.close()
         raise HTTPException(400, "منابع کافی نیست")
     spend(con, uid, cost)
+    now = int(time.time())
+    # construction timer — building appears under construction, completes later
+    dur = build_time(body.btype, 1)
     con.execute(
-        "INSERT INTO buildings(user_id, type, level, x, y) VALUES(?,?,1,?,?)",
-        (uid, body.btype, body.x, body.y),
+        "INSERT INTO buildings(user_id, type, level, x, y, finish_at, pending_level) VALUES(?,?,0,?,?,?,1)",
+        (uid, body.btype, body.x, body.y, now + dur),
     )
-    if body.btype == "castle":
-        con.execute("UPDATE users SET castle_level=1 WHERE id=?", (uid,))
     con.close()
     await ws_mgr.send_state(uid)
-    return {"ok": True, "state": get_state(uid)}
+    return {"ok": True, "finish_at": now + dur, "state": get_state(uid)}
 
 
 @app.post("/api/upgrade")
@@ -730,21 +871,24 @@ async def upgrade(
     if b["type"] != "castle" and nxt > 10:
         con.close()
         raise HTTPException(400, "حداکثر سطح ۱۰ است")
-    cost = building_cost(b["type"], nxt if b["type"] == "castle" else nxt)
-    # for non-castle, cost scales with next level
-    if b["type"] != "castle":
-        cost = building_cost(b["type"], nxt)
+    if b["finish_at"] and b["finish_at"] > int(time.time()):
+        con.close()
+        raise HTTPException(400, "این ساختمان در حال ساخت است — صبر کنید")
+    cost = building_cost(b["type"], nxt)
     u = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     if not can_afford(dict(u), cost):
         con.close()
         raise HTTPException(400, "منابع کافی نیست")
     spend(con, uid, cost)
-    con.execute("UPDATE buildings SET level=? WHERE id=?", (nxt, body.bid))
-    if b["type"] == "castle":
-        con.execute("UPDATE users SET castle_level=? WHERE id=?", (nxt, uid))
+    now = int(time.time())
+    dur = build_time(b["type"], nxt)
+    con.execute(
+        "UPDATE buildings SET finish_at=?, pending_level=? WHERE id=?",
+        (now + dur, nxt, body.bid),
+    )
     con.close()
     await ws_mgr.send_state(uid)
-    return {"ok": True, "level": nxt, "state": get_state(uid)}
+    return {"ok": True, "level": nxt, "finish_at": now + dur, "state": get_state(uid)}
 
 
 @app.post("/api/train")
@@ -777,14 +921,248 @@ async def train(
         con.close()
         raise HTTPException(400, "منابع کافی نیست")
     spend(con, uid, cost)
+    now = int(time.time())
+    dur = train_time(body.utype, body.count)
+    # queue: if a training is already running, extend the finish time
+    cur = con.execute(
+        "SELECT id, training_count, ready_at FROM units WHERE user_id=? AND type=?",
+        (uid, body.utype),
+    ).fetchone()
+    if cur and cur["training_count"] > 0:
+        base = max(now, cur["ready_at"])
+        con.execute(
+            "UPDATE units SET training_count=training_count+?, ready_at=? WHERE id=?",
+            (body.count, base + dur, cur["id"]),
+        )
+    else:
+        con.execute(
+            """INSERT INTO units(user_id, type, count, training_count, ready_at) VALUES(?,?,0,?,?)
+               ON CONFLICT(user_id, type) DO UPDATE SET training_count=training_count+?, ready_at=?""",
+            (uid, body.utype, body.count, now + dur, body.count, now + dur),
+        )
+    con.close()
+    await ws_mgr.send_state(uid)
+    return {"ok": True, "finish_at": now + dur, "state": get_state(uid)}
+
+
+@app.post("/api/complete")
+async def complete(
+    body: CompleteBody,
+    authorization: Optional[str] = Header(None),
+    x_token: Optional[str] = Header(None),
+):
+    """Finish a building construction/upgrade immediately with gold."""
+    uid = require_user(authorization, x_token)
+    con = get_con()
+    b = con.execute(
+        "SELECT * FROM buildings WHERE id=? AND user_id=?", (body.bid, uid)
+    ).fetchone()
+    if not b:
+        con.close()
+        raise HTTPException(404, "ساختمان پیدا نشد")
+    if not b["finish_at"]:
+        con.close()
+        raise HTTPException(400, "این ساختمان در حال ساخت نیست")
+    now = int(time.time())
+    if b["finish_at"] <= now:
+        # already done — just settle
+        nxt = b["pending_level"] or b["level"]
+        con.execute("UPDATE buildings SET level=?, finish_at=0, pending_level=0 WHERE id=?", (nxt, body.bid))
+        if b["type"] == "castle":
+            con.execute("UPDATE users SET castle_level=? WHERE id=?", (nxt, uid))
+        con.close()
+        await ws_mgr.send_state(uid)
+        return {"ok": True, "level": nxt, "cost": 0, "state": get_state(uid)}
+    remain = b["finish_at"] - now
+    cost = complete_cost(remain)
+    u = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if u["gold"] < cost:
+        con.close()
+        raise HTTPException(400, f"برای تکمیل فوری به {cost} طلا نیاز داری")
+    con.execute("UPDATE users SET gold=gold-? WHERE id=?", (cost, uid))
+    nxt = b["pending_level"] or b["level"]
+    con.execute("UPDATE buildings SET level=?, finish_at=0, pending_level=0 WHERE id=?", (nxt, b["id"]))
+    if b["type"] == "castle":
+        con.execute("UPDATE users SET castle_level=? WHERE id=?", (nxt, uid))
+    con.close()
+    await ws_mgr.send_state(uid)
+    return {"ok": True, "level": nxt, "cost": cost, "state": get_state(uid)}
+
+
+@app.post("/api/complete_train")
+async def complete_train(
+    body: TrainBody,
+    authorization: Optional[str] = Header(None),
+    x_token: Optional[str] = Header(None),
+):
+    """Finish unit training immediately with gold."""
+    uid = require_user(authorization, x_token)
+    if body.utype not in UNITS:
+        raise HTTPException(400, "واحد نامعتبر")
+    con = get_con()
+    row = con.execute(
+        "SELECT * FROM units WHERE user_id=? AND type=?", (uid, body.utype)
+    ).fetchone()
+    if not row or row["training_count"] <= 0:
+        con.close()
+        raise HTTPException(400, "آموزشی در جریان نیست")
+    now = int(time.time())
+    if row["ready_at"] <= now:
+        con.execute(
+            "UPDATE units SET count=count+training_count, training_count=0, ready_at=0 WHERE id=?",
+            (row["id"],),
+        )
+        con.close()
+        await ws_mgr.send_state(uid)
+        return {"ok": True, "cost": 0, "state": get_state(uid)}
+    remain = row["ready_at"] - now
+    cost = complete_cost(remain)
+    u = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if u["gold"] < cost:
+        con.close()
+        raise HTTPException(400, f"برای تکمیل فوری {cost} طلا نیاز داری")
+    con.execute("UPDATE users SET gold=gold-? WHERE id=?", (cost, uid))
     con.execute(
-        """INSERT INTO units(user_id, type, count) VALUES(?,?,?)
-           ON CONFLICT(user_id, type) DO UPDATE SET count=count+?""",
-        (uid, body.utype, body.count, body.count),
+        "UPDATE units SET count=count+training_count, training_count=0, ready_at=0 WHERE id=?",
+        (row["id"],),
     )
     con.close()
     await ws_mgr.send_state(uid)
-    return {"ok": True, "state": get_state(uid)}
+    return {"ok": True, "cost": cost, "state": get_state(uid)}
+
+
+@app.post("/api/trade")
+async def trade(
+    body: TradeBody,
+    authorization: Optional[str] = Header(None),
+    x_token: Optional[str] = Header(None),
+):
+    """Exchange resources at the market."""
+    uid = require_user(authorization, x_token)
+    con = get_con()
+    mlv = market_level(con, uid)
+    if mlv <= 0:
+        con.close()
+        raise HTTPException(400, "اول بازار بساز")
+    if body.give == body.take:
+        con.close()
+        raise HTTPException(400, "نمی‌توانی یک منبع را با خودش عوض کنی")
+    if body.give not in MARKET_RATES or body.take not in MARKET_RATES[body.give]:
+        con.close()
+        raise HTTPException(400, "ترکیب نامعتبر")
+    # rate improves with market level: +8% per level
+    base = MARKET_RATES[body.give][body.take]
+    rate = base * (1 + (mlv - 1) * 0.08)
+    u = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if u[body.give] < body.give_amount:
+        con.close()
+        raise HTTPException(400, f"{body.give_amount} از این منبع نداری")
+    take_amount = max(1, int(body.give_amount * rate))
+    con.execute(f"UPDATE users SET {body.give}={body.give}-?, {body.take}={body.take}+? WHERE id=?",
+                (body.give_amount, take_amount, uid))
+    con.close()
+    await ws_mgr.send_state(uid)
+    return {"ok": True, "gained": take_amount, "state": get_state(uid)}
+
+
+@app.post("/api/daily")
+async def daily(
+    body: DailyBody,
+    authorization: Optional[str] = Header(None),
+    x_token: Optional[str] = Header(None),
+):
+    """Claim daily streak reward."""
+    uid = require_user(authorization, x_token)
+    con = get_con()
+    u = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    now = int(time.time())
+    last = u["last_daily"]
+    streak = u["daily_streak"]
+    # day boundary: use local-server date key (days since epoch in server TZ)
+    today_k = now // 86400
+    last_k = last // 86400
+    if last and today_k == last_k:
+        con.close()
+        raise HTTPException(400, "پاداش امروز را گرفته‌ای")
+    if last and today_k == last_k + 1:
+        streak += 1
+    else:
+        streak = 1  # missed a day → reset
+    streak = min(streak, 7)
+    r = daily_reward(streak)
+    con.execute(
+        "UPDATE users SET last_daily=?, daily_streak=?, gold=gold+?, wood=wood+?, food=food+?, stone=stone+? WHERE id=?",
+        (now, streak, r["gold"], r["wood"], r["food"], r["stone"], uid),
+    )
+    con.close()
+    await ws_mgr.send_state(uid)
+    return {"ok": True, "streak": streak, "reward": r, "state": get_state(uid)}
+
+
+@app.post("/api/tutorial")
+async def tutorial_step(
+    body: TutorialBody,
+    authorization: Optional[str] = Header(None),
+    x_token: Optional[str] = Header(None),
+):
+    """Claim tutorial step reward after completing its requirement."""
+    uid = require_user(authorization, x_token)
+    con = get_con()
+    u = con.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    step = u.tutorial_step if u.tutorial_step else 0
+    idx = body.step - 1
+    if step != body.step - 1:
+        con.close()
+        raise HTTPException(400, "قدم‌ها را به ترتیب کامل کن")
+    if idx < 0 or idx >= len(TUTORIAL_STEPS):
+        con.close()
+        raise HTTPException(400, "قدم نامعتبر")
+    meta = TUTORIAL_STEPS[idx]
+    # validate requirement for some steps
+    if meta["name"] == "استقرار قلعه":
+        has = con.execute("SELECT id FROM buildings WHERE user_id=? AND type='castle' AND finish_at=0", (uid,)).fetchone()
+        if not has:
+            con.close()
+            raise HTTPException(400, "اول قلعه بساز و منتظر تکمیلش بمان")
+        # castle now built
+    elif "معدن" in meta["name"]:
+        has = con.execute("SELECT id FROM buildings WHERE user_id=? AND type='gold_mine' AND finish_at=0", (uid,)).fetchone()
+        if not has:
+            con.close()
+            raise HTTPException(400, "معدن طلا بساز")
+    elif "چوب" in meta["name"]:
+        has = con.execute("SELECT id FROM buildings WHERE user_id=? AND type='lumber_camp' AND finish_at=0", (uid,)).fetchone()
+        if not has:
+            con.close()
+            raise HTTPException(400, "چوب‌کشی بساز")
+    elif "مزرعه" in meta["name"]:
+        has = con.execute("SELECT id FROM buildings WHERE user_id=? AND type='farm' AND finish_at=0", (uid,)).fetchone()
+        if not has:
+            con.close()
+            raise HTTPException(400, "مزرعه بساز")
+    elif "سنگ" in meta["name"]:
+        has = con.execute("SELECT id FROM buildings WHERE user_id=? AND type='quarry' AND finish_at=0", (uid,)).fetchone()
+        if not has:
+            con.close()
+            raise HTTPException(400, "سنگ‌کشی بساز")
+    elif "لشکرگاه" in meta["name"]:
+        has = con.execute("SELECT id FROM buildings WHERE user_id=? AND type='barracks' AND finish_at=0", (uid,)).fetchone()
+        if not has:
+            con.close()
+            raise HTTPException(400, "لشکرگاه بساز")
+    elif "آموزش" in meta["name"]:
+        urow = con.execute("SELECT count FROM units WHERE user_id=? AND type='spearman'", (uid,)).fetchone()
+        if not urow or urow["count"] < 1:
+            con.close()
+            raise HTTPException(400, "اول نیزه‌دار تعلیم بده")
+    r = meta["reward"]
+    con.execute(
+        "UPDATE users SET tutorial_step=?, gold=gold+?, wood=wood+?, food=food+?, stone=stone+? WHERE id=?",
+        (body.step, r.get("gold", 0), r.get("wood", 0), r.get("food", 0), r.get("stone", 0), uid),
+    )
+    con.close()
+    await ws_mgr.send_state(uid)
+    return {"ok": True, "next": body.step, "reward": r, "state": get_state(uid)}
 
 
 @app.post("/api/attack")
@@ -820,15 +1198,15 @@ async def attack(
             raise HTTPException(400, f"تعداد {utype} کافی نیست")
 
     def_units = con.execute(
-        "SELECT type, count FROM units WHERE user_id=? AND count>0", (body.target_id,)
+        "SELECT type, count FROM units WHERE user_id=? AND count>0 AND training_count=0", (body.target_id,)
     ).fetchall()
     atk_power = sum(UNITS[t]["atk"] * c for t, c in body.units.items() if t in UNITS and c > 0)
     def_power = sum(
         UNITS[u["type"]]["def"] * u["count"] for u in def_units if u["type"] in UNITS
     )
-    # castle level gives light defense bonus
+    # castle level gives light defense bonus (only if castle is finished)
     def_castle = con.execute(
-        "SELECT level FROM buildings WHERE user_id=? AND type='castle'", (body.target_id,)
+        "SELECT level FROM buildings WHERE user_id=? AND type='castle' AND finish_at=0", (body.target_id,)
     ).fetchone()
     wall_bonus = (def_castle["level"] * 10) if def_castle else 0
     def_power += wall_bonus
