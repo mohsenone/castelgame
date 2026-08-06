@@ -1909,9 +1909,21 @@ gl.buildWorld = function(){
     const edgeMesh = mesh(edge, edgeMat);
     edgeMesh.position.set(cx, edgeH/2 - 0.04, cz);
     edgeMesh.name = 'edge';
-    edgeMesh.userData = {x:p.x, y:p.y, baseY: edgeH/2 - 0.04};
+    edgeMesh.userData = {kind:'tile', x:p.x, y:p.y, baseY: edgeH/2 - 0.04, terrain:p.terrain};
     edgeMesh.receiveShadow = true;
     tiles.add(edgeMesh);
+
+    // large invisible hit box so selection always works (above decor)
+    const hit = new THREE.Mesh(
+      new THREE.BoxGeometry(CELL*0.92, Math.max(1.2, slabH + 1.4), CELL*0.92),
+      new THREE.MeshBasicMaterial({visible:false, transparent:true, opacity:0, side:THREE.DoubleSide})
+    );
+    hit.position.set(cx, slabH/2 + 0.5, cz);
+    hit.name = 'hitbox';
+    hit.userData = {kind:'hitbox', x:p.x, y:p.y, terrain:p.terrain};
+    // ensure raycast hits invisible materials
+    hit.raycast = THREE.Mesh.prototype.raycast;
+    tiles.add(hit);
 
     // top highlight rim
     const rim = new THREE.Mesh(
@@ -1921,6 +1933,7 @@ gl.buildWorld = function(){
     rim.rotation.x = -Math.PI/2;
     rim.position.set(cx, slabH + 0.02, cz);
     rim.name = 'rim';
+    rim.raycast = ()=>{}; // non-selectable decoration
     tiles.add(rim);
 
     // decorative: rocks on mountain, grass on forest/farm, etc.
@@ -1992,6 +2005,14 @@ function buildPlotMarker(plot){
   glow.position.y = 0.45;
   g.add(glow);
   g.userData = {kind:'marker', x:plot.x, y:plot.y, terrain:plot.terrain, bob: Math.random()*Math.PI*2};
+  // big invisible sphere so empty plots are easy to tap
+  const hit = new THREE.Mesh(
+    new THREE.SphereGeometry(0.95, 12, 10),
+    new THREE.MeshBasicMaterial({visible:false, transparent:true, opacity:0})
+  );
+  hit.position.y = 0.45;
+  hit.userData = {kind:'marker', x:plot.x, y:plot.y, terrain:plot.terrain};
+  g.add(hit);
   return g;
 }
 
@@ -2245,6 +2266,14 @@ function buildBuilding(type, level, x, y){
 
   g.position.set(cxp, 0, czp);
   g.userData = {kind:'building', x:x, y:y, type:type, level:level};
+  // invisible hit capsule so buildings stay easy to select
+  const bhit = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.95, 1.05, 2.2, 12),
+    new THREE.MeshBasicMaterial({visible:false, transparent:true, opacity:0})
+  );
+  bhit.position.y = baseH + 0.7;
+  bhit.userData = {kind:'building', x:x, y:y, type:type, level:level};
+  g.add(bhit);
   return g;
 }
 
@@ -2310,9 +2339,12 @@ function spawnBuilding(b){
   }
   const underConstruction = b.finish_at && b.finish_at > (Date.now()/1000);
   const obj = underConstruction ? buildScaffold(b.type, b.x, b.y) : buildBuilding(b.type, b.level, b.x, b.y);
-  // pop-in animation
+  // pop-in animation — keep kind/x/y on userData
   obj.scale.setScalar(0.01);
-  obj.userData.popIn = {t:0};
+  obj.userData = Object.assign({}, obj.userData, {
+    kind: 'building', x: b.x, y: b.y, type: b.type, level: b.level,
+    popIn: {t: 0},
+  });
   gl.world.add(obj);
   gl.buildings.set(key, {b, obj});
 
@@ -2415,23 +2447,47 @@ function setNDC(e){
   mouseNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 }
 
+function gridFromWorld(wx, wz){
+  const gx = Math.round((wx + WORLD_HALF) / CELL);
+  const gy = Math.round((wz + WORLD_HALF) / CELL);
+  if(gx < 0 || gy < 0 || gx >= GRID || gy >= GRID) return null;
+  return {x: gx, y: gy};
+}
+
 function pick(e){
   if(!gl.world || !gl.camera) return null;
   ensureRaycaster();
   setNDC(e);
   raycaster.setFromCamera(mouseNDC, gl.camera);
+
+  // Prefer mesh hits that know their cell
   const arr = raycaster.intersectObjects(gl.world.children, true);
   for(const hit of arr){
     let o = hit.object;
-    let best = null;
     while(o){
-      if(o.userData && (o.userData.kind === 'tile' || o.userData.kind === 'marker' || o.userData.kind === 'building')){
-        best = o.userData;
-        break;
+      const ud = o.userData;
+      if(ud && (ud.kind === 'tile' || ud.kind === 'marker' || ud.kind === 'building' || ud.kind === 'hitbox')){
+        return {kind: ud.kind === 'hitbox' ? (ud.btype ? 'building' : 'tile') : ud.kind, x: ud.x, y: ud.y, type: ud.type || ud.btype};
+      }
+      // edge meshes store x,y without kind
+      if(ud && ud.x != null && ud.y != null && o.name === 'edge'){
+        return {kind: 'tile', x: ud.x, y: ud.y};
       }
       o = o.parent;
     }
-    if(best) return best;
+  }
+
+  // Reliable fallback: ray ↔ horizontal plane at mid tile height
+  const planeY = 0.7;
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -planeY);
+  const pt = new THREE.Vector3();
+  if(raycaster.ray.intersectPlane(plane, pt)){
+    const cell = gridFromWorld(pt.x, pt.z);
+    if(cell){
+      const b = buildAt(cell.x, cell.y);
+      if(b) return {kind: 'building', x: cell.x, y: cell.y, type: b.type};
+      return {kind: 'tile', x: cell.x, y: cell.y};
+    }
   }
   return null;
 }
@@ -2476,7 +2532,8 @@ function onPointerMove(e){
   const dx = e.clientX - pointer.lastX;
   const dy = e.clientY - pointer.lastY;
   pointer.lastX = e.clientX; pointer.lastY = e.clientY;
-  if(Math.abs(e.clientX - pointer.x0) + Math.abs(e.clientY - pointer.y0) > 6) pointer.moved = true;
+  // higher threshold so tiny finger jitter still counts as tap/select
+  if(Math.abs(e.clientX - pointer.x0) + Math.abs(e.clientY - pointer.y0) > 14) pointer.moved = true;
   if(pointer.pan){
     panCameraTarget(dx, dy);
   } else {
@@ -2497,17 +2554,18 @@ function onPointerUp(e){
   pointer.down = false;
   $('#view3d')?.classList.remove('dragging');
   const wasPinch = pointer.wasPinch;
-  const wasPan = pointer.pan;
+  const wasPan = pointer.pan && pointer.moved;
+  const wasDrag = pointer.moved;
   pointer.wasPinch = false;
   pointer.pan = false;
-  if(pointer.moved || wasPinch || wasPan){ pointer.moved=false; return; }
+  // only skip selection on real drag/pinch (not pan-mode without movement)
+  if(wasDrag || wasPinch){ pointer.moved=false; return; }
   // tap → select (double-tap focuses camera)
   const hit = pick(e);
-  if(hit && (hit.kind==='tile' || hit.kind==='marker' || hit.kind==='building')){
+  if(hit && hit.x != null && hit.y != null){
     const now = performance.now();
     const key = hit.x+','+hit.y;
-    if(pointer.lastTapCell === key && now - pointer.lastTap < 320){
-      // double tap: focus camera on cell
+    if(pointer.lastTapCell === key && now - pointer.lastTap < 350){
       gl.cam.target.set(hit.x*CELL - WORLD_HALF, 0, hit.y*CELL - WORLD_HALF);
       gl.cam.radius = Math.max(9, Math.min(16, gl.cam.radius));
       gl.cam.moving = true;
