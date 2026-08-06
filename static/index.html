@@ -241,6 +241,19 @@ button{cursor:pointer;border:none;background:none}
 .side-btn.danger{background:linear-gradient(135deg,#c94a3a,#ef6a58);color:#fff}
 .side-btn.sm{padding:8px;font-size:.78rem}
 .side-tagline{margin-top:8px;font-size:.65rem;color:var(--muted);text-align:center}
+.build-options{display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.build-option{
+  padding:10px;border-radius:14px;border:1px solid rgba(255,255,255,.08);
+  background:rgba(0,0,0,.22)
+}
+.build-option.cant{opacity:.72}
+.build-option-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.bo-ico{font-size:1.25rem}
+.bo-name{font-weight:800;font-size:.9rem}
+.help-pill.guide{
+  max-width:min(92vw,420px);text-align:center;line-height:1.45;
+  background:rgba(12,11,18,.88);border-color:rgba(255,212,142,.35)
+}
 
 /* terrain legend */
 .legend{
@@ -869,6 +882,31 @@ function costHtml(cost){
     .map(([k,v])=>`<span>${RES_ICO[k]||k} ${fmt(v)}</span>`).join('');
 }
 
+function canAfford(cost){
+  const u = state.data?.user;
+  if(!u || !cost) return false;
+  return Object.entries(cost).every(([k,v])=> (u[k]||0) >= v);
+}
+
+function updateHelpPill(){
+  const el = $('#help-pill');
+  if(!el || !state.data) return;
+  const builds = state.data.buildings||[];
+  const now = Date.now()/1000;
+  const done = builds.filter(b=>!(b.finish_at && b.finish_at>now));
+  const hasCastle = done.some(b=>b.type==='castle');
+  el.classList.add('guide');
+  if(!builds.length){
+    el.textContent = 'شروع: روی تپهٔ مرکزی ضربه بزن و قلعه بساز · بکش تا بچرخی';
+  } else if(!hasCastle){
+    el.textContent = 'قلعه هنوز آماده نیست · روی نقطهٔ 🏰 بزن';
+  } else if(done.length < 3){
+    el.textContent = 'روی زمین‌های خالی (مزرعه/جنگل/معدن) بزن و با منابع بساز';
+  } else {
+    el.textContent = 'ضربه = انتخاب · بکش = چرخش دوربین · دکمه‌های پایین = منو';
+  }
+}
+
 function actionLabel(txt){
   const el = document.createElement('div');
   el.className = 'action-label';
@@ -1007,8 +1045,19 @@ function renderAll(){
   renderProd();
   maybeShowDaily();
   maybeShowTutorial();
+  updateHelpPill();
   // keep 3D world in sync (safe no-op when 3D not yet initialized)
   syncWorld();
+  // refresh side card timers if open
+  if(state.selectedCell){
+    const [sx,sy] = state.selectedCell;
+    const card = $('#side-card');
+    if(card && !card.classList.contains('hidden')){
+      // soft refresh only when constructing
+      const b = (state.data.buildings||[]).find(bb=>bb.x===sx && bb.y===sy);
+      if(b && isConstructing(b)) showSideCard(sx, sy);
+    }
+  }
 }
 
 function syncWorldSafe(){
@@ -2565,27 +2614,55 @@ function showSideCard(x,y){
   } else {
     const allowed = (plot.allowed||[]).filter(t=>bi[t]);
     const terrIcon = TERRAIN_ICON[plot.terrain] || plot.terrain_icon || '';
+    const options = allowed.map(t=>{
+      const info = bi[t]||{};
+      const icon = BUILD_ICON[t] || info.icon || '';
+      const can = canAfford(info.cost||{});
+      return `
+        <div class="build-option ${can?'':'cant'}">
+          <div class="build-option-head">
+            <span class="bo-ico">${icon}</span>
+            <span class="bo-name">${info.name||t}</span>
+          </div>
+          <div class="mini-cost">${costHtml(info.cost||{})}</div>
+          <button class="side-btn sm" data-build="${t}" ${can?'':'disabled'}>
+            ${can ? 'ساخت' : 'منابع ناکافی'}
+          </button>
+        </div>`;
+    }).join('');
     html = `
       <button class="side-hide" id="side-hide-inner" aria-label="بستن">×</button>
-      <div class="side-title">${terrIcon} ${plot.terrain_name||'زمین'}</div>
-      <div class="side-sub">${plot.blurb||''}</div>
-      <div class="mini-cost">${costHtml(bi[allowed[0]]?.cost||{})}</div>
-      <button class="side-btn" id="side-build">ساخت ${allowed[0] ? bi[allowed[0]].name : ''}</button>
-      <div class="side-tagline">${allowed.map(t=>bi[t]?.name).filter(Boolean).join('، ')}</div>
+      <div class="side-title">${terrIcon} ${plot.terrain_name||'زمین خالی'}</div>
+      <div class="side-sub">${plot.blurb||'این نقطه هنوز ساخته نشده. یکی را انتخاب کن.'}</div>
+      <div class="build-options">${options || '<p class="empty-hint">اینجا قابل ساخت نیست</p>'}</div>
     `;
   }
   body.innerHTML = html;
   $('#side-card').classList.remove('hidden');
-  const closeBtn = $('#side-hide');
-  const closeInner = $('#side-hide-inner');
-  if(closeBtn && !closeBtn.dataset.hooked){ closeBtn.dataset.hooked='1'; closeBtn.addEventListener('click', hideSideCard); }
-  if(closeInner && !closeInner.dataset.hooked){ closeInner.dataset.hooked='1'; closeInner.addEventListener('click', hideSideCard); }
+  sideCloseHook();
   if(b){
-    $('#side-upgrade').onclick = ()=> openUpgrade(b);
-    $('#side-inspect').onclick = ()=> openUpgrade(b);
+    const up = $('#side-upgrade');
+    const ins = $('#side-inspect');
+    if(up) up.onclick = ()=> openUpgrade(b);
+    if(ins) ins.onclick = ()=> openUpgrade(b);
     if(b.type==='market' && $('#side-trade')) $('#side-trade').onclick = ()=> openMarket(b);
   } else {
-    $('#side-build').onclick = ()=> openBuild(plot);
+    $$('#side-body [data-build]').forEach(btn=>{
+      btn.onclick = async ()=>{
+        const type = btn.dataset.build;
+        btn.disabled = true;
+        try{
+          const res = await api('/api/build', {btype: type, x, y});
+          if(res.state) state.data = res.state;
+          toast((bi[type]?.name||type) + ' در حال ساخت…');
+          try{ Snd.build(); }catch(_){ try{ Snd.upgrade(); }catch(__){} }
+          spawnDust(x, y, 0xffd48e);
+          syncWorld();
+          showSideCard(x, y);
+          renderAll();
+        }catch(e){ toast(e.message, true); btn.disabled = false; }
+      };
+    });
   }
 }
 
