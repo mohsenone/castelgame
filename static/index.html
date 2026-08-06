@@ -537,7 +537,7 @@ button{cursor:pointer;border:none;background:none}
     <div id="side-body"></div>
   </aside>
 
-  <div class="help-pill" id="help-pill">☝️ روی زمین ضربه بزن تا بسازی · دور بچرخ ← بکش</div>
+  <div class="help-pill guide" id="help-pill">☝️ ضربه = انتخاب · بکش = چرخش · راست‌کلیک/Shift = جابه‌جایی · دو ضربه = فوکوس</div>
 
   <div class="legend hidden" id="legend"></div>
 
@@ -1622,8 +1622,24 @@ const TERRAIN_ICON = {
   mountain:'⛰️', mine:'⛏️', forest:'🌲', farm:'🌾', citadel:'🏰', drill:'⛺'
 };
 const BUILD_ICON = {
-  castle:'🏰', gold_mine:'⛏️', lumber_camp:'🪵', farm:'🌾', quarry:'🪨', barracks:'⛺'
+  castle:'🏰', gold_mine:'⛏️', lumber_camp:'🪵', farm:'🌾', quarry:'🪨', barracks:'⛺', market:'⚖️'
 };
+const TERRAIN_MARKER = {
+  mountain:0xb0b8c4, mine:0xffd48e, forest:0x7dce6a, farm:0xe8c85a,
+  citadel:0xffd48e, drill:0xef8a6a
+};
+/** raised height of each terrain type for a more 3D map feel */
+function terrainH(terrain){
+  switch(terrain){
+    case 'mountain': return 0.62;
+    case 'citadel': return 0.48;
+    case 'mine': return 0.36;
+    case 'drill': return 0.30;
+    case 'forest': return 0.28;
+    case 'farm': return 0.22;
+    default: return 0.25;
+  }
+}
 
 function vec3(x,y,z){ return new THREE.Vector3(x,y,z); }
 function color3(hex){ return new THREE.Color(hex); }
@@ -1696,10 +1712,10 @@ gl.init3D = function(){
   if(!gl.cam.target) gl.cam.target = new THREE.Vector3(0,0,0);
 
   gl.scene = new THREE.Scene();
-  gl.scene.background = new THREE.Color(0x9dc8e8);
-  gl.scene.fog = new THREE.Fog(0x9dc8e8, 34, 78);
+  gl.scene.background = new THREE.Color(0x87bde8);
+  gl.scene.fog = new THREE.FogExp2(0x9ec6e6, 0.018);
 
-  gl.camera = new THREE.PerspectiveCamera(50, wrap.clientWidth / wrap.clientHeight, 0.1, 200);
+  gl.camera = new THREE.PerspectiveCamera(48, wrap.clientWidth / wrap.clientHeight, 0.1, 200);
   gl.camera.position.set(0, 10, 14);
 
   gl.renderer = new THREE.WebGLRenderer({canvas: $('#gl-canvas'), antialias:true, powerPreference:'high-performance'});
@@ -1844,62 +1860,95 @@ gl.buildWorld = function(){
   gl.world.add(tiles);
 
   const plots = mapInfo().plots || [];
+  // dirt roads between citadel cells
+  const pathMat = lam('path', 0x8a7654);
+  const pathSegs = [
+    [[2,1],[2,2]], [[2,2],[2,3]], [[1,2],[2,2]], [[2,2],[3,2]],
+    [[2,1],[1,1]], [[3,2],[4,2]], [[2,3],[3,3]], [[4,2],[4,3]],
+  ];
+  pathSegs.forEach(([a,b])=>{
+    const ax = a[0]*CELL - WORLD_HALF, az = a[1]*CELL - WORLD_HALF;
+    const bx = b[0]*CELL - WORLD_HALF, bz = b[1]*CELL - WORLD_HALF;
+    const mx = (ax+bx)/2, mz = (az+bz)/2;
+    const dx = bx-ax, dz = bz-az;
+    const len = Math.hypot(dx,dz) || 0.1;
+    const road = mesh(new THREE.BoxGeometry(0.55, 0.06, len + 0.4), pathMat, false);
+    road.position.set(mx, 0.52, mz);
+    road.rotation.y = Math.atan2(dx, dz);
+    road.receiveShadow = true;
+    gl.world.add(road);
+  });
+
   for(let i=0;i<plots.length;i++){
     const p = plots[i];
     const cx = p.x*CELL - WORLD_HALF;
     const cz = p.y*CELL - WORLD_HALF;
+    const th = terrainH(p.terrain);
     const tc = TERRAIN_COLORS[p.terrain] || TERRAIN_COLORS.village;
     const tEm = TERRAIN_EMISSIVE[p.terrain] || 0x000000;
     const tSp = TERRAIN_SPEC[p.terrain] || 0x000000;
 
-    // tile body (slightly raised slab)
-    const box = new THREE.BoxGeometry(CELL*0.98, 0.5, CELL*0.98);
+    // raised terrain column — height varies by biome (3D map feel)
+    const slabH = 0.38 + th;
+    const box = new THREE.BoxGeometry(CELL*0.96, slabH, CELL*0.96);
     const mat = pho('tile_'+p.terrain, tc.main, {
-      emissive: tEm, emissiveIntensity: 0.5,
-      specular: tSp, shininess: 22
+      emissive: tEm, emissiveIntensity: 0.45,
+      specular: tSp, shininess: 28
     });
     const slab = mesh(box, mat);
-    slab.position.set(cx, 0.25, cz);
+    slab.position.set(cx, slabH/2, cz);
     slab.name = 'tile';
-    slab.userData = {kind:'tile', x:p.x, y:p.y};
+    slab.userData = {kind:'tile', x:p.x, y:p.y, baseY: slabH/2, terrain:p.terrain};
     slab.castShadow = true; slab.receiveShadow = true;
     tiles.add(slab);
 
-    // edge highlight (slightly darker rim)
-    const edge = new THREE.BoxGeometry(CELL*0.98, 0.54, CELL*0.98);
-    const edgeMat = pho('edge', tc.edge, {emissive: tEm, emissiveIntensity: 0.35});
+    // darker skirt / cliff face under tile
+    const edgeH = slabH + 0.08;
+    const edge = new THREE.BoxGeometry(CELL*0.96, edgeH, CELL*0.96);
+    const edgeMat = pho('edge', tc.edge, {emissive: tEm, emissiveIntensity: 0.25});
     const edgeMesh = mesh(edge, edgeMat);
-    edgeMesh.position.set(cx, 0.0, cz);
+    edgeMesh.position.set(cx, edgeH/2 - 0.04, cz);
     edgeMesh.name = 'edge';
+    edgeMesh.userData = {x:p.x, y:p.y, baseY: edgeH/2 - 0.04};
     edgeMesh.receiveShadow = true;
     tiles.add(edgeMesh);
 
+    // top highlight rim
+    const rim = new THREE.Mesh(
+      new THREE.RingGeometry(CELL*0.42, CELL*0.48, 28),
+      new THREE.MeshBasicMaterial({color: tc.edge, transparent:true, opacity:0.22, side:THREE.DoubleSide})
+    );
+    rim.rotation.x = -Math.PI/2;
+    rim.position.set(cx, slabH + 0.02, cz);
+    rim.name = 'rim';
+    tiles.add(rim);
+
     // decorative: rocks on mountain, grass on forest/farm, etc.
-    addTerrainDecor(p.terrain, cx, cz);
+    addTerrainDecor(p.terrain, cx, cz, slabH);
 
     // buildable marker on empty plots
     if(!isBuilt(p.x,p.y)){
       const marker = buildPlotMarker(p);
-      marker.position.set(cx, 0.72, cz);
+      marker.position.set(cx, slabH + 0.08, cz);
       marker.name = 'marker';
       gl.markers.set(p.x+','+p.y, marker);
       gl.world.add(marker);
     }
   }
 
-  // grid lines (subtle)
+  // soft outer frame
   const gline = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.PlaneGeometry(GRID*CELL - 0.02, GRID*CELL - 0.02)),
-    new THREE.LineBasicMaterial({color:0x000000, transparent:true, opacity:0.18})
+    new THREE.EdgesGeometry(new THREE.PlaneGeometry(GRID*CELL + 0.3, GRID*CELL + 0.3)),
+    new THREE.LineBasicMaterial({color:0xffd48e, transparent:true, opacity:0.22})
   );
   gline.rotation.x = -Math.PI/2;
-  gline.position.y = 0.08;
+  gline.position.y = 0.06;
   gl.gridHelpers.add(gline);
   gl.world.add(gl.gridHelpers);
 
-  // castle zone extra ground (a bit of elevation feel)
-  const castlePad = mesh(new THREE.CylinderGeometry(3.6, 3.9, 0.24, 24), lam('pad', 0x6f7d75));
-  castlePad.position.set(2*CELL-WORLD_HALF, 0.12, 2*CELL-WORLD_HALF);
+  // citadel plateau pad
+  const castlePad = mesh(new THREE.CylinderGeometry(3.8, 4.1, 0.28, 28), lam('pad', 0x6f7d75));
+  castlePad.position.set(2*CELL-WORLD_HALF, 0.14, 2*CELL-WORLD_HALF);
   castlePad.receiveShadow = true;
   gl.world.add(castlePad);
 
@@ -1907,26 +1956,42 @@ gl.buildWorld = function(){
   (state.data.buildings||[]).forEach(b=> spawnBuilding(b));
 };
 
-/* buildable marker: small hovering plus-sign + ring */
+/* buildable marker: terrain-colored ring + floating icon glyph */
 function buildPlotMarker(plot){
   const g = new THREE.Group();
-  const cy = 0.5;
-  // dashed ring on ground
+  const col = TERRAIN_MARKER[plot.terrain] || 0x8fe08f;
+  // ground ring
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.82, 1.0, 36),
-    new THREE.MeshBasicMaterial({color:0x8fe08f, side:THREE.DoubleSide, transparent:true, opacity:0.55})
+    new THREE.RingGeometry(0.72, 0.98, 40),
+    new THREE.MeshBasicMaterial({color:col, side:THREE.DoubleSide, transparent:true, opacity:0.7})
   );
   ring.rotation.x = -Math.PI/2;
-  ring.position.y = 0.12;
+  ring.position.y = 0.04;
+  ring.name = 'mring';
   g.add(ring);
+  // inner disc
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(0.55, 28),
+    new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:0.18, side:THREE.DoubleSide})
+  );
+  disc.rotation.x = -Math.PI/2;
+  disc.position.y = 0.05;
+  g.add(disc);
   // floating plus
-  const pm = new THREE.MeshBasicMaterial({color:0x8fe08f, transparent:true, opacity:0.9});
-  const bar1 = mesh(new THREE.BoxGeometry(0.34, 0.06, 0.06), pm);
-  bar1.position.y = cy; bar1.position.z = 0.06;
-  const bar2 = mesh(new THREE.BoxGeometry(0.06, 0.06, 0.34), pm);
-  bar2.position.y = cy; bar2.position.z = 0.06;
+  const pm = new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:0.95});
+  const bar1 = mesh(new THREE.BoxGeometry(0.38, 0.07, 0.07), pm, false);
+  bar1.position.y = 0.55;
+  const bar2 = mesh(new THREE.BoxGeometry(0.07, 0.07, 0.38), pm, false);
+  bar2.position.y = 0.55;
   g.add(bar1); g.add(bar2);
-  g.userData = {kind:'marker', x:plot.x, y:plot.y, terrain:plot.terrain};
+  // soft glow pillar
+  const glow = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.18, 0.9, 10),
+    new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:0.12})
+  );
+  glow.position.y = 0.45;
+  g.add(glow);
+  g.userData = {kind:'marker', x:plot.x, y:plot.y, terrain:plot.terrain, bob: Math.random()*Math.PI*2};
   return g;
 }
 
@@ -1934,53 +1999,70 @@ function isBuilt(x,y){
   return (state.data.buildings||[]).some(b=>b.x===x && b.y===y);
 }
 
-function addTerrainDecor(terrain, cx, cz){
+function addTerrainDecor(terrain, cx, cz, topY=0.55){
   const g = new THREE.Group();
+  const y0 = topY;
   if(terrain==='mountain'){
-    for(let i=0;i<2+Math.floor(Math.random()*2);i++){
-      const r = buildRock(); r.scale.setScalar(1.1);
-      r.position.set(cx+(Math.random()-0.5)*1.4, 0.55, cz+(Math.random()-0.5)*1.4);
+    for(let i=0;i<3+Math.floor(Math.random()*2);i++){
+      const r = buildRock(); r.scale.setScalar(1.15 + Math.random()*0.4);
+      r.position.set(cx+(Math.random()-0.5)*1.35, y0, cz+(Math.random()-0.5)*1.35);
       g.add(r);
     }
+    // peak
+    const peak = mesh(new THREE.ConeGeometry(0.45, 0.9, 6), lam('peak', 0x9aa0a8), false);
+    peak.position.set(cx+(Math.random()-0.3)*0.4, y0+0.45, cz+(Math.random()-0.3)*0.4);
+    g.add(peak);
   } else if(terrain==='forest'){
-    for(let i=0;i<5;i++){
-      const t = buildTree(Math.random()<0.5?'pine':'round');
-      t.position.set(cx+(Math.random()-0.5)*1.7, 0.55, cz+(Math.random()-0.5)*1.7);
-      t.scale.setScalar(0.8+Math.random()*0.5);
+    for(let i=0;i<6;i++){
+      const t = buildTree(Math.random()<0.55?'pine':'round');
+      t.position.set(cx+(Math.random()-0.5)*1.75, y0, cz+(Math.random()-0.5)*1.75);
+      t.scale.setScalar(0.75+Math.random()*0.55);
       g.add(t);
     }
   } else if(terrain==='farm'){
-    // small hay rows
-    for(let i=0;i<4;i++){
-      const row = mesh(new THREE.BoxGeometry(0.5, 0.14, 0.1), lam('hay', 0xc9b458), false);
-      row.position.set(cx-0.7+i*0.45, 0.55, cz);
-      row.rotation.y = Math.random()*0.3;
+    for(let i=0;i<5;i++){
+      const row = mesh(new THREE.BoxGeometry(0.55, 0.12, 0.12), lam('hay', 0xc9b458), false);
+      row.position.set(cx-0.8+i*0.4, y0+0.06, cz+(Math.random()-0.5)*0.5);
+      row.rotation.y = Math.random()*0.35;
       g.add(row);
     }
+    // small scarecrow post
+    const post = mesh(new THREE.CylinderGeometry(0.03,0.03,0.55,5), lam('post', 0x6e5230), false);
+    post.position.set(cx+0.7, y0+0.28, cz-0.55);
+    g.add(post);
   } else if(terrain==='mine'){
     for(let i=0;i<3;i++){
-      const r = buildRock(); r.scale.setScalar(0.9);
-      r.position.set(cx+(Math.random()-0.5)*1.5, 0.55, cz+(Math.random()-0.5)*1.5);
+      const r = buildRock(); r.scale.setScalar(0.95);
+      r.position.set(cx+(Math.random()-0.5)*1.4, y0, cz+(Math.random()-0.5)*1.4);
       g.add(r);
     }
-    // gold glint
     const glint = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 6, 6),
+      new THREE.SphereGeometry(0.09, 6, 6),
       new THREE.MeshBasicMaterial({color:0xffd48e})
     );
-    glint.position.set(cx+(Math.random()-0.5)*0.6, 1.0, cz+(Math.random()-0.5)*0.6);
+    glint.position.set(cx+(Math.random()-0.5)*0.5, y0+0.55, cz+(Math.random()-0.5)*0.5);
+    glint.name = 'glint';
     g.add(glint);
   } else if(terrain==='drill'){
     for(let i=0;i<2;i++){
-      const r = buildRock(); r.scale.setScalar(0.8);
-      r.position.set(cx+(Math.random()-0.5)*1.3, 0.55, cz+(Math.random()-0.5)*1.3);
+      const r = buildRock(); r.scale.setScalar(0.75);
+      r.position.set(cx+(Math.random()-0.5)*1.2, y0, cz+(Math.random()-0.5)*1.2);
       g.add(r);
     }
+    const tent = mesh(new THREE.ConeGeometry(0.28, 0.4, 5), lam('tent', 0x6e5b2e), false);
+    tent.position.set(cx-0.5, y0+0.2, cz+0.5);
+    g.add(tent);
   } else if(terrain==='citadel'){
-    // a couple of small rocks
-    const r = buildRock(); r.scale.setScalar(0.7);
-    r.position.set(cx-0.9, 0.55, cz+0.7);
+    const r = buildRock(); r.scale.setScalar(0.65);
+    r.position.set(cx-0.85, y0, cz+0.65);
     g.add(r);
+    // cobblestone patches
+    for(let i=0;i<3;i++){
+      const stone = mesh(new THREE.BoxGeometry(0.28, 0.05, 0.22), lam('cob', 0x8a8f96), false);
+      stone.position.set(cx+(Math.random()-0.5)*1.0, y0+0.03, cz+(Math.random()-0.5)*1.0);
+      stone.rotation.y = Math.random();
+      g.add(stone);
+    }
   }
   g.name = 'decor';
   gl.tiles.add(g);
@@ -2197,6 +2279,18 @@ function buildScaffold(type, x, y){
   hammer.position.set(-0.4, 1.35, 0);
   hammer.rotation.z = 0.7;
   g.add(hammer);
+  // progress bar (updated in animate)
+  const barBg = mesh(new THREE.BoxGeometry(1.1, 0.08, 0.08),
+    new THREE.MeshBasicMaterial({color:0x222222, transparent:true, opacity:0.75}), false);
+  barBg.position.set(0, 1.7, 0);
+  barBg.name = 'progBg';
+  g.add(barBg);
+  const barFg = mesh(new THREE.BoxGeometry(1.0, 0.06, 0.09),
+    new THREE.MeshBasicMaterial({color:0xffd48e}), false);
+  barFg.position.set(0, 1.7, 0.01);
+  barFg.name = 'progFg';
+  barFg.scale.x = 0.05;
+  g.add(barFg);
   g.position.set(cxp, 0, czp);
   g.userData = {kind:'building', x:x, y:y, type:type, level:0, building:true};
   return g;
@@ -2295,7 +2389,11 @@ function updateCamera(dt){
 /* ============================================================
  * Pointer input
  * ============================================================ */
-let pointer = {down:false, moved:false, x0:0,y0:0, x:0,y:0, lastX:0,lastY:0, pinchDist:0, wasPinch:false};
+let pointer = {
+  down:false, moved:false, pan:false, button:0,
+  x0:0,y0:0, x:0,y:0, lastX:0,lastY:0,
+  pinchDist:0, wasPinch:false, lastTap:0, lastTapCell:null
+};
 let raycaster = null;
 let mouseNDC = null;
 function ensureRaycaster(){
@@ -2313,23 +2411,18 @@ function setNDC(e){
 }
 
 function pick(e){
+  if(!gl.world || !gl.camera) return null;
   ensureRaycaster();
   setNDC(e);
   raycaster.setFromCamera(mouseNDC, gl.camera);
   const arr = raycaster.intersectObjects(gl.world.children, true);
   for(const hit of arr){
-    // walk up to an object that carries selectable userData
     let o = hit.object;
     let best = null;
     while(o){
       if(o.userData && (o.userData.kind === 'tile' || o.userData.kind === 'marker' || o.userData.kind === 'building')){
         best = o.userData;
         break;
-      }
-      // skip pure decor groups (trees/rocks) by continuing up to parent
-      if(o.userData && o.userData.kind === undefined){
-        o = o.parent;
-        continue;
       }
       o = o.parent;
     }
@@ -2338,12 +2431,34 @@ function pick(e){
   return null;
 }
 
+function panCameraTarget(dx, dy){
+  // pan target on ground plane relative to camera facing
+  const scale = gl.cam.radius * 0.0028;
+  const theta = gl.cam.theta;
+  // camera forward projected on XZ
+  const fx = Math.sin(theta);
+  const fz = Math.cos(theta);
+  // right vector
+  const rx = Math.cos(theta);
+  const rz = -Math.sin(theta);
+  gl.cam.target.x += (-dx * rx + dy * fx) * scale;
+  gl.cam.target.z += (-dx * rz + dy * fz) * scale;
+  // clamp target near the grid
+  const lim = WORLD_HALF + CELL * 1.2;
+  gl.cam.target.x = Math.max(-lim, Math.min(lim, gl.cam.target.x));
+  gl.cam.target.z = Math.max(-lim, Math.min(lim, gl.cam.target.z));
+  gl.cam.moving = true;
+}
+
 function onPointerDown(e){
   const wrap = $('#view3d');
   if(!wrap) return;
-  if(e.target.closest('.hud-top, .bottom-nav, .side-card, .minimap, .prod-pill, .help-pill, #modal, #panel-popup')) return;
+  if(e.target.closest('.hud-top, .bottom-nav, .side-card, .minimap, .prod-pill, .help-pill, #modal, #panel-popup, .daily-banner, .tut-banner')) return;
   pointer.down = true;
   pointer.moved = false;
+  pointer.button = e.button || 0;
+  // right-click, middle-click, or Alt/Space = pan mode
+  pointer.pan = (e.button === 2 || e.button === 1 || e.altKey || e.shiftKey || !!window.__castelPan);
   pointer.x0 = e.clientX; pointer.y0 = e.clientY;
   pointer.x = e.clientX; pointer.y = e.clientY;
   pointer.lastX = e.clientX; pointer.lastY = e.clientY;
@@ -2357,31 +2472,45 @@ function onPointerMove(e){
   const dy = e.clientY - pointer.lastY;
   pointer.lastX = e.clientX; pointer.lastY = e.clientY;
   if(Math.abs(e.clientX - pointer.x0) + Math.abs(e.clientY - pointer.y0) > 6) pointer.moved = true;
-  // orbit
-  gl.cam.dTheta -= dx * 0.008;
-  gl.cam.dPhi -= dy * 0.006;
-  gl.cam.moving = true;
+  if(pointer.pan){
+    panCameraTarget(dx, dy);
+  } else {
+    // orbit
+    gl.cam.dTheta -= dx * 0.0085;
+    gl.cam.dPhi -= dy * 0.0065;
+    gl.cam.moving = true;
+  }
 }
 
 function onPointerUp(e){
   if(e.touches && e.touches.length === 2){
-    // still pinching — keep wasPinch
     pointer.wasPinch = true;
   } else if(!pointer.down){
     pointer.wasPinch = false;
     return;
   }
   pointer.down = false;
-  $('#view3d').classList.remove('dragging');
+  $('#view3d')?.classList.remove('dragging');
   const wasPinch = pointer.wasPinch;
+  const wasPan = pointer.pan;
   pointer.wasPinch = false;
-  if(pointer.moved || wasPinch){ pointer.moved=false; return; }  // it was a drag/pinch
-  // tap → select
+  pointer.pan = false;
+  if(pointer.moved || wasPinch || wasPan){ pointer.moved=false; return; }
+  // tap → select (double-tap focuses camera)
   const hit = pick(e);
-  if(hit){
-    if(hit.kind==='tile' || hit.kind==='marker' || hit.kind==='building'){
-      selectCell(hit.x, hit.y);
+  if(hit && (hit.kind==='tile' || hit.kind==='marker' || hit.kind==='building')){
+    const now = performance.now();
+    const key = hit.x+','+hit.y;
+    if(pointer.lastTapCell === key && now - pointer.lastTap < 320){
+      // double tap: focus camera on cell
+      gl.cam.target.set(hit.x*CELL - WORLD_HALF, 0, hit.y*CELL - WORLD_HALF);
+      gl.cam.radius = Math.max(9, Math.min(16, gl.cam.radius));
+      gl.cam.moving = true;
+      Snd.select();
     }
+    pointer.lastTap = now;
+    pointer.lastTapCell = key;
+    selectCell(hit.x, hit.y);
   } else {
     deselectCell();
   }
@@ -2430,6 +2559,32 @@ function initPointer(){
   canvas.addEventListener('wheel', onWheel, {passive:false});
   canvas.addEventListener('touchstart', onPinchStart, {passive:true});
   canvas.addEventListener('touchmove', onPinchMove, {passive:true});
+  canvas.addEventListener('contextmenu', (e)=> e.preventDefault());
+
+  // two-finger pan (mobile)
+  let twoFinger = {active:false, lastMid:null};
+  canvas.addEventListener('touchstart', (e)=>{
+    if(e.touches.length === 2){
+      twoFinger.active = true;
+      twoFinger.lastMid = {
+        x: (e.touches[0].clientX + e.touches[1].clientX)/2,
+        y: (e.touches[0].clientY + e.touches[1].clientY)/2,
+      };
+      pointer.wasPinch = true;
+    }
+  }, {passive:true});
+  canvas.addEventListener('touchmove', (e)=>{
+    if(e.touches.length === 2 && twoFinger.active && twoFinger.lastMid){
+      const mid = {
+        x: (e.touches[0].clientX + e.touches[1].clientX)/2,
+        y: (e.touches[0].clientY + e.touches[1].clientY)/2,
+      };
+      panCameraTarget(mid.x - twoFinger.lastMid.x, mid.y - twoFinger.lastMid.y);
+      twoFinger.lastMid = mid;
+      pointer.moved = true;
+    }
+  }, {passive:true});
+  canvas.addEventListener('touchend', ()=>{ twoFinger.active = false; twoFinger.lastMid = null; });
 
   // hover highlight
   canvas.addEventListener('pointermove', (e)=>{
@@ -2448,17 +2603,27 @@ function initPointer(){
 }
 
 function updateHoverHighlight(key){
-  // raise hovered tile (keep selected tile raised)
+  if(!gl.tiles) return;
   const tiles = gl.tiles.children;
   const selectedKey = gl.selectedCell ? gl.selectedCell[0]+','+gl.selectedCell[1] : null;
   for(const t of tiles){
-    if(t.name === 'tile'){
+    if(t.name === 'tile' || t.name === 'edge'){
       const k = t.userData.x+','+t.userData.y;
+      const base = t.userData.baseY != null ? t.userData.baseY : 0.25;
       const isSel = k === selectedKey;
       const isHover = k === key;
-      t.position.y = (isSel || isHover) ? 0.445 : 0.25;
+      t.position.y = base + (isSel ? 0.14 : isHover ? 0.09 : 0);
+      if(t.name === 'tile' && t.material && t.material.emissiveIntensity != null){
+        t.material.emissiveIntensity = isSel ? 0.75 : isHover ? 0.62 : 0.45;
+      }
     }
   }
+  // pulse marker for hover
+  gl.markers.forEach((m, k)=>{
+    if(!m.visible) return;
+    const scale = (k === key) ? 1.18 : 1.0;
+    m.scale.setScalar(scale);
+  });
   showHoverHint(key);
 }
 
@@ -2510,33 +2675,24 @@ function selectCell(x, y){
   state.selectedCell = [x,y];
   gl.selectedCell = [x,y];
   Snd.select();
-  // ring
+  const plot = plotAt(x,y);
+  const th = terrainH(plot?.terrain) + 0.38;
   if(gl.selectionRing){
     gl.selectionRing.visible = true;
-    gl.selectionRing.position.set(x*CELL-WORLD_HALF, 0.12, y*CELL-WORLD_HALF);
+    gl.selectionRing.position.set(x*CELL-WORLD_HALF, th + 0.04, y*CELL-WORLD_HALF);
+    const col = TERRAIN_MARKER[plot?.terrain] || 0xffd48e;
+    gl.selectionRing.material.color.setHex(col);
   }
-  // flash hover raise for selection
-  if(gl.tiles){
-    const tiles = gl.tiles.children;
-    for(const t of tiles){
-      if(t.name === 'tile' && t.userData.x===x && t.userData.y===y){
-        t.position.y = 0.42;
-      }
-    }
-  }
+  updateHoverHighlight(key);
+  spawnDust(x, y, TERRAIN_MARKER[plot?.terrain] || 0xffd48e);
   showSideCard(x,y);
 }
 
 function deselectCell(){
   state.selectedCell = null;
   gl.selectedCell = null;
-  gl.selectionRing.visible = false;
+  if(gl.selectionRing) gl.selectionRing.visible = false;
   hideSideCard();
-  // reset raised tile
-  const tiles = gl.tiles.children;
-  for(const t of tiles){
-    if(t.name === 'tile') t.position.y = 0.25;
-  }
   updateHoverHighlight(gl.hoveredCell);
 }
 
@@ -2890,9 +3046,10 @@ function animate(){
   }
 
   // selection ring pulse
-  if(gl.selectionRing.visible){
-    const s = 1 + Math.sin(t*3.5)*0.06;
+  if(gl.selectionRing && gl.selectionRing.visible){
+    const s = 1 + Math.sin(t*3.5)*0.07;
     gl.selectionRing.scale.set(s,s,s);
+    gl.selectionRing.material.opacity = 0.75 + Math.sin(t*4)*0.2;
   }
 
   // sparks
@@ -2901,14 +3058,20 @@ function animate(){
     if(s.position.y > 9) s.position.y = 1;
   });
 
-  // markers float
-  gl.markers.forEach(m=>{
-    if(m.visible){
-      m.position.y = 0.72 + Math.sin(t*2.2 + m.position.x)*0.06;
-    }
+  // markers bob + spin plus
+  gl.markers.forEach((m, key)=>{
+    if(!m.visible) return;
+    const plot = plotAt(...key.split(',').map(Number));
+    const base = terrainH(plot?.terrain) + 0.46;
+    const bob = Math.sin(t*2.4 + (m.userData.bob||0))*0.07;
+    m.position.y = base + bob;
+    m.rotation.y = t * 0.6;
+    const ring = m.getObjectByName('mring');
+    if(ring) ring.material.opacity = 0.45 + Math.sin(t*3 + (m.userData.bob||0))*0.25;
   });
 
-  // pop-in animations
+  // pop-in + construction progress bars
+  const nowSec = Date.now()/1000;
   gl.buildings.forEach((entry, key)=>{
     const o = entry.obj;
     if(o.userData.popIn){
@@ -2918,16 +3081,56 @@ function animate(){
       o.scale.setScalar(s);
       if(p>=1) delete o.userData.popIn;
     }
-  });
-
-  // flag/banner wave
-  gl.world.traverse(o=>{
-    if(o.name==='flag' || o.name==='banner'){
-      o.rotation.y = Math.sin(t*3 + o.position.x)*0.25;
+    // progress bar on scaffolds
+    if(o.userData.building && entry.b && entry.b.finish_at){
+      const fg = o.getObjectByName('progFg');
+      if(fg){
+        const start = entry.b.finish_at - (build_time_client(entry.b.type, entry.b.pending_level||entry.b.level||1) || 30);
+        const total = Math.max(1, entry.b.finish_at - start);
+        const left = Math.max(0, entry.b.finish_at - nowSec);
+        const prog = 1 - left/total;
+        fg.scale.x = Math.max(0.05, Math.min(1, prog));
+        fg.position.x = -0.5 * (1 - fg.scale.x);
+      }
     }
   });
 
+  // flag/banner wave + mine glints
+  if(gl.world){
+    gl.world.traverse(o=>{
+      if(o.name==='flag' || o.name==='banner'){
+        o.rotation.y = Math.sin(t*3 + o.position.x)*0.25;
+      }
+      if(o.name==='glint'){
+        o.material.opacity = 0.5 + Math.sin(t*5 + o.position.x)*0.4;
+        o.scale.setScalar(0.9 + Math.sin(t*4)*0.25);
+      }
+    });
+  }
+
+  // occasional floating resource pips over production buildings
+  if(!gl._pipT) gl._pipT = 0;
+  gl._pipT += dt;
+  if(gl._pipT > 2.8 && gl.scene){
+    gl._pipT = 0;
+    const prod = (state.data?.buildings||[]).filter(b=>!isConstructing(b) && cat().buildings[b.type]?.prod);
+    if(prod.length){
+      const b = prod[Math.floor(Math.random()*prod.length)];
+      const keys = Object.keys(cat().buildings[b.type].prod||{});
+      if(keys.length){
+        spawnDust(b.x, b.y, keys[0]==='gold'?0xffd48e:keys[0]==='food'?0xc9b458:keys[0]==='wood'?0x6e9b4a:0xa0a8b0);
+      }
+    }
+  }
+
   gl.renderer.render(gl.scene, gl.camera);
+}
+
+function build_time_client(btype, level){
+  // mirror server rough durations for progress bar
+  const base = {gold_mine:25, lumber_camp:20, farm:18, quarry:22, barracks:45, castle:90, market:30};
+  if(btype==='castle') return {1:30,2:120,3:300,4:600,5:1200}[level]||120;
+  return Math.min((base[btype]||25)*Math.max(1,level), 3600);
 }
 
 function easeOutBack(x){
